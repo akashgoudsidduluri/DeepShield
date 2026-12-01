@@ -10,6 +10,7 @@ from services.bitmind import (
     analyze_video,
 )
 
+
 from services.reality_defender import (
     analyze_audio,
 )
@@ -245,9 +246,12 @@ def build_explanation(payload: dict) -> dict:
     external calls). Contributions split the 0-100 risk score across detector
     signals proportional to each signal's own evidence score, so the stated
     points always sum to risk_score (within rounding). For an authentic
-    verdict there is no manipulation evidence to split, so the whole score
-    is reported as a single residual-uncertainty contribution instead.
-    Reasons describe how the score was computed and why the verdict follows.
+    verdict there is no manipulation evidence to split, so the score is
+    reported as residual uncertainty instead: a single lumped contribution
+    for one provider, or the same uncertainty split per provider for a
+    combined multi-provider verdict, each contribution keeping its
+    provider-tagged name and kind "uncertainty". Reasons describe how the
+    score was computed and why the verdict follows.
     """
     prediction = payload.get("prediction") or "INCONCLUSIVE"
     risk_score = float(payload.get("risk_score") or 0.0)
@@ -267,15 +271,34 @@ def build_explanation(payload: dict) -> dict:
 
     if is_authentic:
         # No detector reported manipulation evidence, so there is nothing
-        # to split: the whole score is residual uncertainty, never a
-        # "contribution" from a no-signal detector.
-        contributions = [{
-            "name": "Residual uncertainty",
-            "value": "No AI-generation signal found",
-            "score": round(risk_score, 1),
-            "points": round(risk_score, 1),
-            "kind": "uncertainty",
-        }]
+        # to split as evidence: the risk is reported as residual
+        # uncertainty instead, never as a "contribution" from a no-signal
+        # detector. Single-provider verdicts get one lumped
+        # "Residual uncertainty" contribution. Combined multi-provider
+        # verdicts (provider == "Multiple providers") split the same
+        # uncertainty across the providers' own signals, keeping each
+        # contribution's provider-tagged name and kind "uncertainty", so
+        # the per-provider ledger stays intact.
+        if provider == "Multiple providers" and scored:
+            contributions = []
+            for signal in scored:
+                score = float(signal["score"])
+                share = (score / total_evidence) if total_evidence > 0 else 0.0
+                contributions.append({
+                    "name": signal.get("name") or "Detection signal",
+                    "value": "No AI-generation signal found",
+                    "score": round(score, 1),
+                    "points": round(share * risk_score, 1),
+                    "kind": "uncertainty",
+                })
+        else:
+            contributions = [{
+                "name": "Residual uncertainty",
+                "value": "No AI-generation signal found",
+                "score": round(risk_score, 1),
+                "points": round(risk_score, 1),
+                "kind": "uncertainty",
+            }]
     else:
         contributions = []
         for signal in scored:
@@ -566,6 +589,24 @@ def _provider_error_to_http(
     )
 
 
+async def _local_forensics(file_path: str) -> dict:
+    """Run local forensics, importing it lazily.
+
+    The forensics module needs numpy, which is an optional dependency: the
+    app must still boot (and /explain must still answer) on installs
+    without the ML extras. A missing import therefore means forensics is
+    unavailable, not a boot failure.
+    """
+    try:
+        from services.forensics import analyze_image_forensics
+    except ImportError:
+        return {
+            "available": False,
+            "reason": "Local forensics is not available in this environment.",
+        }
+    return await asyncio.to_thread(analyze_image_forensics, file_path)
+
+
 async def analyze_file(
     file_path: str,
     filename: str,
@@ -574,6 +615,14 @@ async def analyze_file(
 
     if media_type == "image":
 
+        # Local forensics runs first and never raises: it is DeepShield's
+        # own evidence, independent of the provider. It is attached to the
+        # success payload below, and to the provider-error detail when
+        # BitMind fails, so the evidence is never lost to a provider outage.
+        # It is EVIDENCE ONLY and must never change the risk score, verdict,
+        # or confidence — BitMind remains the scorer.
+        forensics = await _local_forensics(file_path)
+
         try:
             result = await asyncio.to_thread(
                 analyze_image,
@@ -581,12 +630,40 @@ async def analyze_file(
                 filename,
             )
         except ProviderError as error:
-            raise _provider_error_to_http(error) from error
+            http_error = _provider_error_to_http(error)
+            http_error.detail["forensics"] = forensics
+            raise http_error from error
+        except Exception as error:
+            # The provider layer failed before it could produce a sanitized
+            # error (e.g. the provider key is not configured, so no HTTP
+            # call was even attempted). That is still a provider-side
+            # failure, not an analysis bug: surface it as the same
+            # sanitized 424 the provider-error path uses — never a bare
+            # 500 that would silently discard the local forensics.
+            logger.warning(
+                "bitmind failed for %s: %s",
+                filename,
+                error,
+            )
+            raise HTTPException(
+                status_code=424,
+                detail={
+                    "provider": "BitMind",
+                    "file": filename,
+                    "message": "The external analysis provider could not "
+                    "be reached. The request is safe to retry. If the "
+                    "problem persists, verify the provider API key "
+                    "configuration.",
+                    "forensics": forensics,
+                },
+            ) from error
 
-        return normalize_bitmind(
+        payload = normalize_bitmind(
             result,
             "image",
         )
+        payload["forensics"] = forensics
+        return payload
 
     if media_type == "video":
 
