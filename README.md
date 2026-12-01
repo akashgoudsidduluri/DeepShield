@@ -191,8 +191,11 @@ local forensics on every image. **Audio is paused on this deployment:**
 Reality Defender's free plan blocks audio uploads (`free-tier-restriction`,
 HTTP 403 at the signed-URL step — see their changelog 2026-11-21), so audio
 returns an error until a paid plan or a different audio provider is chosen.
-**Grad-CAM heatmaps are locked on Render Free** (torch + 72.8 MB weights +
-≥1 GB RAM don't fit the 512 MB instance); `/explain` returns
+**Grad-CAM heatmaps** cannot run on Render Free (torch + 72.8 MB weights +
+≥1 GB RAM don't fit the 512 MB instance), so `/explain` forwards to a small
+inference service on the user's own VM when `EXPLAIN_SERVICE_URL` is set
+(see `deepshield-backend/explain-service/` — Render keeps the API, the VM
+runs only the model, ~0 MB when idle). Without it, `/explain` returns
 `model_unavailable` and the UI shows the lock instead of a fake heatmap.
 BitMind images/video work live on the free tier (100 requests/month).
 

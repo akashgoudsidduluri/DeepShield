@@ -87,6 +87,35 @@ Render Free (512 MB), which is below the ~750 MB peak:
 Without them, `POST /explain` returns `503 model_unavailable` and `/health`
 reports `explain_available: false` with the missing pieces named.
 
+### Split deployment: Render keeps the API, the VM runs the model
+
+Render Free cannot hold the model, so the recommended deployment splits the
+work: the public `POST /explain` endpoint stays on Render, and the torch
+inference runs on the user's own Azure VM (2 GiB RAM) as a minimal service
+(`explain-service/`, ~750 MB peak only while a request is running, ~0 MB
+when idle). The frontend needs no change — the locked card clears itself
+once `/explain` returns a real heatmap.
+
+1. On the VM, paste `explain-service/install.sh` into Azure Portal ->
+   VM `antseed-gateway` -> Run command -> RunShellScript. It frees RAM,
+   clones the repo, installs the service, downloads the weights, generates
+   a shared secret, installs the systemd socket-activated service and adds
+   the Caddy route `https://akash-antseed.duckdns.org/explain/*`. See
+   `explain-service/README.md` for the full steps and troubleshooting.
+2. Set the two Render env vars below on `deepshield-backend` and redeploy.
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `EXPLAIN_SERVICE_URL` | No | Base URL of the VM inference service, e.g. `https://akash-antseed.duckdns.org/explain`. When set, `POST /explain` forwards the image there; when unset, it runs locally exactly as before. |
+| `EXPLAIN_SERVICE_KEY` | No | Shared secret the VM service checks (`X-Explain-Key`). Must match the secret `install.sh` printed. |
+
+Failure mapping: a remote 4xx (e.g. `no_face_detected` 422) passes through
+unchanged; a remote 5xx / unreachable / timeout becomes `503
+model_unavailable` with an honest reason, never a stack trace. `/health`
+reports `explain_available: true` only when the remote answers (probed at
+most once a minute, 1 s budget); without the URL it reports the local
+availability as before.
+
 | Variable | Required | Purpose |
 |---|---|---|
 | `DEEPSHIELD_MODEL_PATH` | No | Checkpoint path (default `models/best_model.pt`) |

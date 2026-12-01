@@ -1,0 +1,21 @@
+# Minimal dependencies for the VM Grad-CAM inference service.
+#
+# This service does NOT need the full backend (no BitMind / Reality Defender
+# clients, no requests, no python-dotenv): FastAPI + the ML extras only.
+# Torch/torchvision pins are copied from requirements-gradcam.txt — keep them
+# in sync; the CPU wheels matter (default PyPI wheels pull multi-GB CUDA
+# runtimes a 2 GiB VM cannot hold).
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+fastapi
+uvicorn[standard]
+
+torch==2.14.1+cpu
+torchvision==0.29.1+cpu
+
+Pillow>=10.0.0
+numpy>=1.24.0
+
+# Face gating only (bundled Haar cascade). Pinned below 5: OpenCV 5 removed
+# cv2.CascadeClassifier from the Python API.
+opencv-python-headless>=4.8,<5

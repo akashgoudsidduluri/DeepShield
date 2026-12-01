@@ -45,6 +45,11 @@ from services.gradcam_explainer import (
     explain_image_file,
 )
 
+# Split deployment: when EXPLAIN_SERVICE_URL is set, POST /explain forwards
+# the image to the VM inference service instead of running torch locally.
+# The import is stdlib-only, so a host without the ML extras still boots.
+from services import explain_remote
+
 
 logger = logging.getLogger(__name__)
 
@@ -105,7 +110,12 @@ def root():
 
 @app.get("/health")
 def health():
-    availability = explain_availability()
+    if explain_remote.remote_configured():
+        # Remote split: a <=1 s cached probe, never a local availability
+        # report (torch is intentionally absent on Render Free).
+        availability = explain_remote.remote_availability()
+    else:
+        availability = explain_availability()
     return {
         "status": "healthy",
         "explain_available": availability["available"],
@@ -113,16 +123,29 @@ def health():
     }
 
 
+def _forward_explain_remote(temp_path: str, filename: str):
+    """Read the spooled upload and forward it to the VM inference service."""
+
+    with open(temp_path, "rb") as handle:
+        data = handle.read()
+
+    return explain_remote.forward_explain(data, filename)
+
+
 @app.post("/explain")
 async def explain(
     request: Request,
     file: UploadFile = File(...)
 ):
-    """Grad-CAM explanation from the local EfficientNet-B4 detector.
+    """Grad-CAM explanation from the EfficientNet-B4 detector.
 
     Deliberately separate from /analyze: the local model has its own cost,
     latency and failure modes, and a missing checkpoint or a failed inference
     must never affect the provider-backed analysis response.
+
+    Split deployment: when EXPLAIN_SERVICE_URL is set, the image is forwarded
+    to the VM inference service and the remote payload is returned unchanged;
+    otherwise the model runs locally as before.
     """
 
     retry_after = explanation_limiter.check(
@@ -194,11 +217,19 @@ async def explain(
 
                 temp_file.write(chunk)
 
-        # CPU-bound inference must not block the event loop.
-        result = await asyncio.to_thread(
-            explain_image_file,
-            temp_path,
-        )
+        # CPU-bound inference must not block the event loop. When the split
+        # is configured this forwards to the VM; otherwise it runs locally.
+        if explain_remote.remote_configured():
+            result = await asyncio.to_thread(
+                _forward_explain_remote,
+                temp_path,
+                file.filename,
+            )
+        else:
+            result = await asyncio.to_thread(
+                explain_image_file,
+                temp_path,
+            )
 
         result["request_id"] = request_id
 
