@@ -108,11 +108,10 @@ function getRecommendation(
     return 'The analysis was inconclusive. Treat this media as unverified and confirm its authenticity with the original source before relying on it.';
   }
 
-  if (
-    prediction === 'LIKELY_MANIPULATED' ||
-    prediction === 'LIKELY_AI_GENERATED' ||
-    riskScore >= 70
-  ) {
+  // Band by risk score, not by prediction label: a 55% LIKELY_AI_GENERATED
+  // result is MEDIUM risk, so it must not get the "High manipulation risk"
+  // text that belongs to scores >= 70.
+  if (riskScore >= 70) {
     return 'High manipulation risk detected. Do not make financial, security, identity-related, or other important decisions based solely on this media. Verify the source through an independent channel.';
   }
 

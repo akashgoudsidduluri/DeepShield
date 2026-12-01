@@ -29,13 +29,13 @@ export function ResultSummary({
 
   return (
     <div className="text-center px-4 mb-6 space-y-3">
-    <p className="text-xl text-white font-semibold">
-    {verdict}
-    </p>
+      <p className="text-xl text-slate-900 font-semibold leading-snug">
+        {verdict}
+      </p>
 
-    <p className="text-base text-gray-400 leading-relaxed">
-    {getRiskSummary(score)}
-    </p>
+      <p className="text-base text-slate-600 leading-relaxed">
+        {getRiskSummary(score)}
+      </p>
     </div>
   );
 }

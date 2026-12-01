@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { UploadCloud, FileImage, FileVideo, AlertTriangle } from 'lucide-react';
+import { UploadCloud, FileImage, FileVideo, AlertTriangle, Lock } from 'lucide-react';
 
 interface UploadZoneProps {
   onFileSelect: (file: File) => void;
@@ -102,46 +102,53 @@ export function UploadZone({ onFileSelect }: UploadZoneProps) {
   }, [trySelect]);
 
   return (
-    <div className="w-full max-w-2xl mx-auto mt-12">
+    <div className="w-full max-w-2xl mx-auto mt-10">
       <div
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        className={`relative overflow-hidden rounded-2xl border-2 border-dashed transition-all duration-300 flex flex-col items-center justify-center p-12 text-center bg-navy-800/50 backdrop-blur-sm
+        className={`ds-card ds-card-hover group relative overflow-hidden rounded-3xl border-2 border-dashed flex flex-col items-center justify-center p-8 sm:p-12 text-center
           ${isDragging
-            ? 'border-electric-blue bg-electric-blue/5 shadow-[0_0_30px_rgba(0,229,255,0.15)]'
+            ? 'border-electric-blue bg-cyan-accent/[0.08] shadow-[0_0_50px_rgba(6,182,212,0.25)] scale-[1.01]'
             : error
             ? 'border-danger/50'
-            : 'border-white/20 hover:border-white/40 hover:bg-white/5'
+            : 'border-slate-300'
           }`}
       >
-        <div className="absolute inset-0 bg-gradient-to-br from-electric-blue/5 to-transparent opacity-0 transition-opacity duration-300 hover:opacity-100" />
+        {/* Glow wash that lights up on hover / drag */}
+        <div
+          className={`pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_0%,rgba(6,182,212,0.14),transparent_70%)] transition-opacity duration-300 ${isDragging ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
+          aria-hidden="true"
+        />
 
-        <div className="bg-navy-900 p-4 rounded-full border border-white/10 mb-6 shadow-xl relative z-10">
-          <UploadCloud className="h-10 w-10 text-electric-blue" />
+        <div className="relative z-10 flex h-20 w-20 items-center justify-center rounded-2xl border border-electric-blue/30 bg-gradient-to-b from-cyan-accent/15 to-white/60 shadow-[0_8px_28px_-8px_rgba(6,182,212,0.35)] mb-6">
+          <UploadCloud className="h-9 w-9 text-electric-blue" aria-hidden="true" />
         </div>
 
-        <h3 className="text-2xl font-semibold text-white mb-3 relative z-10">
-          Analyze Suspicious Media
-        </h3>
-        <p className="text-gray-400 mb-8 max-w-md relative z-10">
+        <h2 className="text-2xl font-bold text-slate-900 mb-3 relative z-10">
+          {isDragging ? 'Drop to analyze' : 'Analyze Suspicious Media'}
+        </h2>
+        <p className="text-slate-600 mb-7 max-w-md relative z-10 leading-relaxed">
           Upload an image or video to assess potential AI manipulation risk.
         </p>
 
-        <div className="flex gap-6 mb-4 relative z-10">
-          <div className="flex items-center gap-2 text-sm text-gray-400">
-            <FileImage className="h-4 w-4" /> Images
-          </div>
-          <div className="flex items-center gap-2 text-sm text-gray-400">
-            <FileVideo className="h-4 w-4" /> Videos
-          </div>
+        <div className="flex flex-wrap justify-center gap-2.5 mb-7 relative z-10">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/80 px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm">
+            <FileImage className="h-3.5 w-3.5 text-electric-blue" aria-hidden="true" /> Images
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/80 px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm">
+            <FileVideo className="h-3.5 w-3.5 text-electric-blue" aria-hidden="true" /> Videos
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/80 px-3 py-1.5 text-xs font-medium text-slate-500 shadow-sm">
+            <Lock className="h-3.5 w-3.5" aria-hidden="true" /> Audio — locked for now
+          </span>
         </div>
 
-        <p className="mb-8 text-xs text-gray-500 relative z-10">
+        <p className="mb-7 text-xs text-slate-500 relative z-10">
           Audio analysis is temporarily unavailable.
         </p>
 
-        <label className="relative z-10 cursor-pointer inline-flex items-center justify-center px-8 py-3.5 text-sm font-semibold text-navy-900 bg-electric-blue rounded-lg shadow-[0_0_20px_rgba(0,229,255,0.3)] hover:bg-cyan-accent transition-colors duration-200">
+        <label className="ds-btn-primary relative z-10 cursor-pointer">
           <span>Choose File</span>
           <input
             type="file"
@@ -151,17 +158,17 @@ export function UploadZone({ onFileSelect }: UploadZoneProps) {
           />
         </label>
 
-        <p className="mt-4 text-xs text-gray-500 relative z-10">
+        <p className="mt-4 text-xs text-slate-500 relative z-10">
           or drag and drop your file here · max {MAX_FILE_MB} MB
         </p>
 
         {error && (
           <div
             role="alert"
-            className="relative z-10 mt-5 flex items-start gap-2 max-w-md text-left rounded-lg border border-danger/30 bg-danger/10 px-4 py-3"
+            className="relative z-10 mt-6 flex items-start gap-2.5 max-w-md text-left rounded-xl border border-danger/30 bg-danger/[0.06] px-4 py-3"
           >
-            <AlertTriangle className="h-4 w-4 text-danger shrink-0 mt-0.5" />
-            <span className="text-sm text-gray-200">{error}</span>
+            <AlertTriangle className="h-4 w-4 text-danger shrink-0 mt-0.5" aria-hidden="true" />
+            <span className="text-sm text-slate-800">{error}</span>
           </div>
         )}
       </div>

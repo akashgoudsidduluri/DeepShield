@@ -56,81 +56,88 @@ export function RiskMeter({
   formatPrediction(prediction);
 
   return (
-    <div className="flex flex-col items-center justify-center p-6">
-    <div
-    className={`relative flex items-center justify-center w-64 h-64 rounded-full ${colorClass}`}
-    >
-    {/* Background Track */}
-    <svg
-    className="absolute inset-0 w-full h-full transform -rotate-90 drop-shadow-xl"
-    viewBox="0 0 160 160"
-    >
-    <circle
-    cx="80"
-    cy="80"
-    r={radius}
-    className="text-white/5"
-    strokeWidth="14"
-    stroke="currentColor"
-    fill="transparent"
-    />
+    <div className="flex flex-col items-center justify-center px-6 pt-4 pb-2">
+      <div
+        className={`relative flex items-center justify-center w-64 h-64 rounded-full ${colorClass}`}
+      >
+        {/* Soft glow behind the ring, tinted by the verdict colour */}
+        <div
+          className="absolute inset-6 rounded-full bg-current opacity-10 blur-2xl"
+          aria-hidden="true"
+        />
+        {/* Background Track */}
+        <svg
+          className="absolute inset-0 w-full h-full transform -rotate-90 drop-shadow-xl"
+          viewBox="0 0 160 160"
+          role="img"
+          aria-label={`Risk score ${safeScore.toFixed(1)} percent, ${level} risk, ${verdict}`}
+        >
+          <circle
+            cx="80"
+            cy="80"
+            r={radius}
+            className="text-slate-900/10"
+            strokeWidth="14"
+            stroke="currentColor"
+            fill="transparent"
+          />
 
-    {/* Animated Value Track */}
-    <motion.circle
-    cx="80"
-    cy="80"
-    r={radius}
-    strokeWidth="14"
-    stroke="currentColor"
-    fill="transparent"
-    strokeDasharray={circumference}
-    initial={{
-      strokeDashoffset: circumference,
-    }}
-    animate={{
-      strokeDashoffset,
-    }}
-    transition={{
-      duration: 1.5,
-      ease: 'easeOut',
-      delay: 0.2,
-    }}
-    strokeLinecap="round"
-    className="drop-shadow-[0_0_8px_currentColor]"
-    />
-    </svg>
+          {/* Animated Value Track */}
+          <motion.circle
+            cx="80"
+            cy="80"
+            r={radius}
+            strokeWidth="14"
+            stroke="currentColor"
+            fill="transparent"
+            strokeDasharray={circumference}
+            initial={{
+              strokeDashoffset: circumference,
+            }}
+            animate={{
+              strokeDashoffset,
+            }}
+            transition={{
+              duration: 1.5,
+              ease: 'easeOut',
+              delay: 0.2,
+            }}
+            strokeLinecap="round"
+            className="drop-shadow-[0_0_8px_currentColor]"
+          />
+        </svg>
 
-    {/* Center Content */}
-    <motion.div
-    className="absolute flex flex-col items-center justify-center text-center px-5"
-    initial={{
-      opacity: 0,
-      scale: 0.8,
-    }}
-    animate={{
-      opacity: 1,
-      scale: 1,
-    }}
-    transition={{
-      delay: 0.8,
-      duration: 0.5,
-    }}
-    >
-    <span
-    className={`text-sm font-black tracking-wider uppercase ${colorClass}`}
-    >
-    {verdict}
-    </span>
+        {/* Center Content */}
+        <motion.div
+          className="absolute flex flex-col items-center justify-center text-center px-5"
+          initial={{
+            opacity: 0,
+            scale: 0.8,
+          }}
+          animate={{
+            opacity: 1,
+            scale: 1,
+          }}
+          transition={{
+            delay: 0.8,
+            duration: 0.5,
+          }}
+        >
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full border border-current/30 bg-current/10 px-3 py-1 text-[11px] font-black tracking-wider uppercase ${colorClass}`}
+          >
+            {verdict}
+          </span>
 
-    <span className="text-5xl font-black tracking-tighter text-white mt-2">
-    {safeScore.toFixed(1)}%
-    </span>
+          <span className="text-5xl font-black tracking-tighter text-slate-900 mt-3">
+            {safeScore.toFixed(1)}%
+          </span>
 
-    <span className="text-xs font-bold tracking-widest uppercase mt-2 text-gray-400">
-    {level} RISK SCORE
-    </span>
-    </motion.div>
-    </div>
+          <span className="text-xs font-bold tracking-widest uppercase mt-2 text-slate-500">
+            {level} RISK SCORE
+          </span>
+        </motion.div>
+      </div>
     </div>
   );
 }

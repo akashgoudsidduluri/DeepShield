@@ -5,6 +5,7 @@ import {
   Info,
   Layers,
   Loader2,
+  Lock,
   ScanSearch,
   Sparkles,
 } from 'lucide-react';
@@ -73,18 +74,20 @@ export function VisualExplanation({ file }: VisualExplanationProps) {
   };
 
   return (
-    <div className="mt-8 w-full bg-navy-900/50 border border-white/10 rounded-xl p-6">
-      <div className="flex flex-wrap items-center gap-2 mb-4 border-b border-white/10 pb-3">
-        <ScanSearch className="h-5 w-5 text-electric-blue" />
-        <h3 className="text-lg font-semibold text-white">Visual Explanation</h3>
-        <span className="ml-auto text-[10px] font-bold uppercase tracking-widest text-gray-500">
+    <div className="ds-card mt-8 w-full p-6">
+      <div className="flex flex-wrap items-center gap-2.5 mb-4 border-b border-slate-200/80 pb-3">
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-electric-blue/25 bg-electric-blue/10">
+          <ScanSearch className="h-4 w-4 text-electric-blue" aria-hidden="true" />
+        </span>
+        <h3 className="text-lg font-semibold text-slate-900">Visual Explanation</h3>
+        <span className="ml-auto text-[10px] font-bold uppercase tracking-widest text-slate-500">
           Local model &middot; Grad-CAM
         </span>
       </div>
 
       {phase === 'idle' && (
         <div className="space-y-4">
-          <p className="text-sm text-gray-300 leading-relaxed">
+          <p className="text-sm text-slate-700 leading-relaxed">
             Show which regions of this image influenced the prediction of a
             local EfficientNet-B4 deepfake detector. This runs separately from
             the BitMind analysis above and does not change its verdict or risk
@@ -93,48 +96,74 @@ export function VisualExplanation({ file }: VisualExplanationProps) {
 
           <button
             onClick={run}
-            className="flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-navy-900 bg-electric-blue rounded-lg hover:bg-cyan-accent transition-colors"
+            className="ds-btn-primary"
           >
-            <Sparkles className="h-4 w-4" />
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
             Generate Visual Explanation
           </button>
         </div>
       )}
 
       {phase === 'loading' && (
-        <div className="flex items-center gap-3 py-4 text-sm text-gray-300" role="status">
-          <Loader2 className="h-4 w-4 animate-spin text-electric-blue" />
+        <div className="flex items-center gap-3 py-4 text-sm text-slate-700" role="status">
+          <Loader2 className="h-4 w-4 animate-spin text-electric-blue" aria-hidden="true" />
           Running the local model and computing Grad-CAM&hellip;
         </div>
       )}
 
       {phase === 'error' && error && (
-        <div className="space-y-4" role="alert">
-          <div className="flex items-start gap-3 bg-danger/10 border border-danger/30 rounded-lg px-4 py-3">
-            <AlertTriangle className="h-4 w-4 mt-0.5 text-danger shrink-0" />
-            <div className="space-y-1">
-              <p className="text-sm text-gray-200">{error.message}</p>
-              <p className="text-xs text-gray-500">
-                No heatmap is shown when generation fails. The provider result
-                above is unaffected.
+        error.code === 'model_unavailable' ? (
+          /* Locked state: the local model is not installed on this
+             deployment. No heatmap is faked, no retry is offered —
+             retrying cannot succeed until the model is installed. */
+          <div
+            className="rounded-xl border border-slate-200 bg-slate-50 p-5 sm:p-6"
+            role="alert"
+          >
+            <div className="flex flex-col items-center text-center gap-3">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full border border-slate-300 bg-white">
+                <Lock className="h-5 w-5 text-slate-500" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-sm font-bold text-slate-900">
+                  Visual explanations locked on this deployment
+                </p>
+                <p className="mt-1 text-xs text-slate-600 leading-relaxed max-w-md">
+                  {error.message}
+                </p>
+              </div>
+              <p className="text-xs text-slate-500 leading-relaxed max-w-md">
+                This feature needs the local model installed on the server —
+                PyTorch plus the 72.8 MB model weights and 1 GB+ of RAM —
+                which this free deployment does not have. No heatmap is shown
+                when generation fails. The provider result above is unaffected.
               </p>
+              <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                Locked · Requires local model
+              </span>
             </div>
           </div>
+        ) : (
+          <div className="space-y-4" role="alert">
+            <div className="flex items-start gap-3 bg-danger/[0.06] border border-danger/30 rounded-lg px-4 py-3">
+              <AlertTriangle className="h-4 w-4 mt-0.5 text-danger shrink-0" aria-hidden="true" />
+              <div className="space-y-1">
+                <p className="text-sm text-slate-800">{error.message}</p>
+                <p className="text-xs text-slate-500">
+                  No heatmap is shown when generation fails. The provider result
+                  above is unaffected.
+                </p>
+              </div>
+            </div>
 
-          {error.code === 'model_unavailable' ? (
-            <p className="text-xs text-gray-500">
-              Visual explanations are not installed on this deployment, so
-              retrying cannot succeed. The provider result above is unaffected.
-            </p>
-          ) : (
             <button
               onClick={run}
-              className="px-4 py-2 text-sm font-medium text-white bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 transition-colors"
+              className="ds-btn-ghost"
             >
               Try again
             </button>
-          )}
-        </div>
+          </div>
+        )
       )}
 
       {phase === 'ready' && result && (
@@ -150,21 +179,21 @@ export function VisualExplanation({ file }: VisualExplanationProps) {
               Local model: {result.localPrediction}
             </span>
 
-            <span className="text-xs text-gray-400">
+            <span className="text-xs text-slate-500">
               {result.localConfidence.toFixed(1)}% confidence
-              <span className="text-gray-600"> · </span>
+              <span className="text-slate-600"> · </span>
               {result.fakeProbability.toFixed(1)}% fake probability
             </span>
 
-            <span className="text-xs text-gray-500 ml-auto font-mono">
+            <span className="text-xs text-slate-500 ml-auto font-mono">
               {result.processingTime.toFixed(2)}s
             </span>
           </div>
 
-          <div className="flex items-center gap-2 text-xs text-gray-500">
+          <div className="flex items-center gap-2 text-xs text-slate-500">
             <Fingerprint className="h-3.5 w-3.5" />
             <span className="font-mono break-all">{result.modelId}</span>
-            <span className="text-gray-600">·</span>
+            <span className="text-slate-600">·</span>
             <Layers className="h-3.5 w-3.5" />
             <span className="font-mono">{result.gradcamLayer}</span>
           </div>
@@ -176,7 +205,7 @@ export function VisualExplanation({ file }: VisualExplanationProps) {
               className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
                 layout === 'overlay'
                   ? 'bg-electric-blue text-navy-900'
-                  : 'bg-white/5 text-gray-300 hover:bg-white/10'
+                  : 'bg-white text-slate-700 hover:bg-slate-200/70'
               }`}
             >
               Overlay
@@ -187,7 +216,7 @@ export function VisualExplanation({ file }: VisualExplanationProps) {
               className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
                 layout === 'compare'
                   ? 'bg-electric-blue text-navy-900'
-                  : 'bg-white/5 text-gray-300 hover:bg-white/10'
+                  : 'bg-white text-slate-700 hover:bg-slate-200/70'
               }`}
             >
               Side by side
@@ -196,7 +225,7 @@ export function VisualExplanation({ file }: VisualExplanationProps) {
 
           {layout === 'overlay' ? (
             <div className="space-y-3">
-              <div className="relative rounded-lg overflow-hidden border border-white/10 bg-black/40">
+              <div className="relative rounded-lg overflow-hidden border border-slate-200 bg-slate-100">
                 <img
                   src={originalUrl}
                   alt="Original upload"
@@ -210,7 +239,7 @@ export function VisualExplanation({ file }: VisualExplanationProps) {
                 />
               </div>
 
-              <label className="flex items-center gap-3 text-xs text-gray-400">
+              <label className="flex items-center gap-3 text-xs text-slate-500">
                 <span className="shrink-0">Heatmap opacity</span>
                 <input
                   type="range"
@@ -222,7 +251,7 @@ export function VisualExplanation({ file }: VisualExplanationProps) {
                   onChange={(event) => setOpacity(Number(event.target.value))}
                   className="w-full accent-electric-blue"
                 />
-                <span className="w-9 text-right font-mono text-gray-300">{opacity}%</span>
+                <span className="w-9 text-right font-mono text-slate-700">{opacity}%</span>
               </label>
             </div>
           ) : (
@@ -234,10 +263,10 @@ export function VisualExplanation({ file }: VisualExplanationProps) {
               ].map((panel) => (
                 <figure
                   key={panel.label}
-                  className="rounded-lg overflow-hidden border border-white/10 bg-black/40"
+                  className="rounded-lg overflow-hidden border border-slate-200 bg-slate-100"
                 >
                   <img src={panel.src} alt={panel.label} className="w-full h-auto block" />
-                  <figcaption className="text-[10px] uppercase tracking-wider text-gray-500 px-2 py-1.5 border-t border-white/10">
+                  <figcaption className="text-[10px] uppercase tracking-wider text-slate-500 px-2 py-1.5 border-t border-slate-200/80">
                     {panel.label}
                   </figcaption>
                 </figure>
@@ -248,8 +277,8 @@ export function VisualExplanation({ file }: VisualExplanationProps) {
           {result.limitations.length > 0 && (
             <ul className="space-y-1.5">
               {result.limitations.map((limitation) => (
-                <li key={limitation} className="flex items-start gap-2 text-xs text-gray-500 leading-relaxed">
-                  <Info className="h-3.5 w-3.5 mt-0.5 shrink-0 text-gray-600" />
+                <li key={limitation} className="flex items-start gap-2 text-xs text-slate-500 leading-relaxed">
+                  <Info className="h-3.5 w-3.5 mt-0.5 shrink-0 text-slate-600" />
                   <span>{limitation}</span>
                 </li>
               ))}
@@ -258,7 +287,7 @@ export function VisualExplanation({ file }: VisualExplanationProps) {
         </div>
       )}
 
-      <p className="mt-5 text-xs text-gray-500 leading-relaxed border-t border-white/10 pt-4">
+      <p className="mt-5 text-xs text-slate-500 leading-relaxed border-t border-slate-200/80 pt-4">
         {GRADCAM_DISCLAIMER}
       </p>
     </div>

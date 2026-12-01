@@ -17,8 +17,8 @@ export function ProviderStatusStrip({ providers }: ProviderStatusStripProps) {
   if (!needsStrip) return null;
 
   return (
-    <div className="mt-6 w-full bg-navy-900/50 border border-white/10 rounded-xl p-5">
-      <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-3">
+    <div className="ds-card mt-6 w-full p-5">
+      <p className="ds-eyebrow mb-3">
         Provider Results
       </p>
 
@@ -31,20 +31,20 @@ export function ProviderStatusStrip({ providers }: ProviderStatusStripProps) {
           return (
             <li
               key={outcome.provider}
-              className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 bg-navy-800/60 border border-white/5 rounded-lg px-3 py-2"
+              className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 bg-slate-50 border border-slate-200/60 rounded-lg px-3 py-2.5"
             >
               <Icon
-                className={`${ok ? 'text-safe' : 'text-warning'} w-4 h-4 shrink-0`}
+                className={`${ok ? 'text-safe-bright' : 'text-warning'} w-4 h-4 shrink-0`}
                 aria-hidden
               />
 
               <div className="flex flex-col sm:flex-row sm:flex-1 sm:items-center gap-1 sm:gap-3 min-w-0">
-                <span className="text-sm font-semibold text-gray-200 shrink-0">
+                <span className="text-sm font-semibold text-slate-800 shrink-0">
                   {outcome.provider}
                 </span>
 
                 {ok ? (
-                  <span className="text-xs text-gray-400 truncate">
+                  <span className="text-xs text-slate-500 truncate">
                     {outcome.prediction || 'Result available'}
                     {typeof outcome.riskScore === 'number'
                       ? ` • ${outcome.riskScore.toFixed(1)}% risk`
@@ -57,6 +57,16 @@ export function ProviderStatusStrip({ providers }: ProviderStatusStripProps) {
                   </span>
                 )}
               </div>
+
+              <span
+                className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                  ok
+                    ? 'bg-safe/15 text-safe-bright border border-safe/30'
+                    : 'bg-warning/15 text-warning border border-warning/30'
+                }`}
+              >
+                {outcome.status}
+              </span>
             </li>
           );
         })}

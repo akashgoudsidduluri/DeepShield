@@ -7,16 +7,18 @@ interface ErrorMessageProps {
 
 export function ErrorMessage({ message, onRetry }: ErrorMessageProps) {
   return (
-    <div className="w-full max-w-2xl mx-auto mt-16 animate-in fade-in zoom-in-95 duration-300">
-      <div className="bg-danger/10 border border-danger/30 rounded-2xl p-8 text-center backdrop-blur-sm">
+    <div className="w-full max-w-2xl mx-auto mt-16">
+      <div className="ds-card p-8 text-center border-danger/30 bg-danger/[0.06]">
         <div className="flex justify-center mb-4">
-          <AlertOctagon className="h-12 w-12 text-danger" />
+          <span className="flex h-16 w-16 items-center justify-center rounded-2xl border border-danger/30 bg-danger/10">
+            <AlertOctagon className="h-8 w-8 text-danger" aria-hidden="true" />
+          </span>
         </div>
-        <h3 className="text-xl font-bold text-white mb-2">Analysis Failed</h3>
-        <p className="text-gray-300 mb-8">{message}</p>
-        <button 
+        <h3 className="text-xl font-bold text-slate-900 mb-2">Analysis Failed</h3>
+        <p className="text-slate-700 mb-8 leading-relaxed">{message}</p>
+        <button
           onClick={onRetry}
-          className="px-6 py-2.5 bg-navy-800 border border-white/20 text-white rounded-lg hover:bg-navy-700 transition-colors duration-200"
+          className="ds-btn-ghost"
         >
           Try Again
         </button>
