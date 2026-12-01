@@ -244,8 +244,10 @@ def build_explanation(payload: dict) -> dict:
     Deterministic and derived only from provider data we already have (no new
     external calls). Contributions split the 0-100 risk score across detector
     signals proportional to each signal's own evidence score, so the stated
-    points always sum to risk_score (within rounding). Reasons describe how the
-    score was computed and why the verdict follows.
+    points always sum to risk_score (within rounding). For an authentic
+    verdict there is no manipulation evidence to split, so the whole score
+    is reported as a single residual-uncertainty contribution instead.
+    Reasons describe how the score was computed and why the verdict follows.
     """
     prediction = payload.get("prediction") or "INCONCLUSIVE"
     risk_score = float(payload.get("risk_score") or 0.0)
@@ -261,16 +263,31 @@ def build_explanation(payload: dict) -> dict:
     ]
     total_evidence = sum(float(s["score"]) for s in scored)
 
-    contributions = []
-    for signal in scored:
-        score = float(signal["score"])
-        share = (score / total_evidence) if total_evidence > 0 else 0.0
-        contributions.append({
-            "name": signal.get("name") or "Detection signal",
-            "value": str(signal.get("value") or ""),
-            "score": round(score, 1),
-            "points": round(share * risk_score, 1),
-        })
+    is_authentic = prediction == "LIKELY_AUTHENTIC"
+
+    if is_authentic:
+        # No detector reported manipulation evidence, so there is nothing
+        # to split: the whole score is residual uncertainty, never a
+        # "contribution" from a no-signal detector.
+        contributions = [{
+            "name": "Residual uncertainty",
+            "value": "No AI-generation signal found",
+            "score": round(risk_score, 1),
+            "points": round(risk_score, 1),
+            "kind": "uncertainty",
+        }]
+    else:
+        contributions = []
+        for signal in scored:
+            score = float(signal["score"])
+            share = (score / total_evidence) if total_evidence > 0 else 0.0
+            contributions.append({
+                "name": signal.get("name") or "Detection signal",
+                "value": str(signal.get("value") or ""),
+                "score": round(score, 1),
+                "points": round(share * risk_score, 1),
+                "kind": "evidence",
+            })
 
     if prediction == "LIKELY_AI_GENERATED":
         summary = (
@@ -284,8 +301,9 @@ def build_explanation(payload: dict) -> dict:
         )
     elif prediction == "LIKELY_AUTHENTIC":
         summary = (
-            f"No strong AI-generation signal was found; the {risk_score:.1f}% "
-            f"residual risk keeps this {media_type} below the 70% high-risk threshold."
+            f"{provider} is {confidence:.1f}% confident this {media_type} is "
+            f"authentic; the remaining {risk_score:.1f}% is uncertainty, not "
+            f"detected manipulation, and is below the 30% low-risk threshold."
         )
     else:
         summary = (
@@ -300,6 +318,19 @@ def build_explanation(payload: dict) -> dict:
             "Provider returned no final status (e.g. analysis still running or "
             "models without a prediction), so the score is reported as 0."
         )
+    elif is_authentic:
+        if provider == "BitMind":
+            reasons.append(
+                f"BitMind found no AI-generation signal; the {risk_score:.1f}% "
+                f"score is residual uncertainty, not evidence of manipulation "
+                f"(100% - {confidence:.1f}% confidence)."
+            )
+        else:
+            reasons.append(
+                f"{provider} reported no manipulation evidence; the "
+                f"{risk_score:.1f}% score is residual uncertainty, not "
+                f"evidence of manipulation."
+            )
     elif provider == "BitMind":
         if prediction == "LIKELY_AI_GENERATED":
             reasons.append(
@@ -318,7 +349,12 @@ def build_explanation(payload: dict) -> dict:
             f"{media_type} file; each detection model's own score is listed below."
         )
 
-    if contributions:
+    if is_authentic:
+        reasons.append(
+            f"Residual uncertainty accounts for all {risk_score:.1f} points; "
+            f"no detector reported manipulation evidence."
+        )
+    elif contributions:
         top = max(contributions, key=lambda c: c["points"])
         reasons.append(
             f"Largest contributor: {top['name']} ({top['value']}, "
@@ -337,7 +373,13 @@ def build_explanation(payload: dict) -> dict:
     )
 
     caveat = None
-    if len(scored) <= 1:
+    if is_authentic and confidence < 80:
+        caveat = (
+            f"Confidence is only {confidence:.1f}% from a single detector, "
+            f"so this is a weak authentic call; treat it as inconclusive "
+            f"and verify independently rather than as proof of authenticity."
+        )
+    elif len(scored) <= 1:
         caveat = (
             "This verdict rests on a single detector's output, so there is no "
             "cross-model agreement check. Scores near the 30-70% band should be "
@@ -349,12 +391,15 @@ def build_explanation(payload: dict) -> dict:
             "is split, so independent verification is recommended."
         )
 
-    return {
+    explanation = {
         "summary": summary,
         "reasons": reasons,
         "contributions": contributions,
         "caveat": caveat,
     }
+    if is_authentic:
+        explanation["uncertainty"] = round(risk_score, 1)
+    return explanation
 
 
 def with_explanation(payload: dict) -> dict:

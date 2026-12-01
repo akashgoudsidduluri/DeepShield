@@ -4,3 +4,8 @@ python-multipart
 python-dotenv
 requests
 realitydefender
+# Pillow + numpy are needed for /explain image decoding even without torch,
+# so a missing Pillow install can never surface as a 503 on Render again.
+# Full ML extras (torch, torchvision, opencv) stay in requirements-gradcam.txt.
+Pillow>=10.0.0
+numpy>=1.24.0

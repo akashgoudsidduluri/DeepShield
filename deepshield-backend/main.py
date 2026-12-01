@@ -41,6 +41,7 @@ from services.analyzer import analyze_file
 # eagerly but loads no weights (and imports no PyTorch) until /explain is hit.
 from services.gradcam_explainer import (
     ExplainError,
+    explain_availability,
     explain_image_file,
 )
 
@@ -104,8 +105,11 @@ def root():
 
 @app.get("/health")
 def health():
+    availability = explain_availability()
     return {
         "status": "healthy",
+        "explain_available": availability["available"],
+        "explain_unavailable_reason": availability["reason"],
     }
 
 

@@ -52,6 +52,19 @@ The model's own prediction (`FAKE`/`REAL`) is reported separately from the
 provider verdict and never replaces it. Measured on 1 vCPU / 1.9 GB: ~1.0 s
 torch import, ~1.4 s model load, ~0.5-2 s per image, ~750 MB peak RSS.
 
+### Deploying `/explain` on Render
+
+Pillow and numpy are now in `requirements.txt`, so the Pillow 503 is gone,
+but a real heatmap still needs all three of these — do not enable it on
+Render Free (512 MB), which is below the ~750 MB peak:
+
+1. Build command: `pip install -r requirements.txt -r requirements-gradcam.txt && python3 scripts/download_model.py`
+2. The 72.8 MB checkpoint (`models/best_model.pt`, downloaded, never committed)
+3. At least 1 GB RAM
+
+Without them, `POST /explain` returns `503 model_unavailable` and `/health`
+reports `explain_available: false` with the missing pieces named.
+
 | Variable | Required | Purpose |
 |---|---|---|
 | `DEEPSHIELD_MODEL_PATH` | No | Checkpoint path (default `models/best_model.pt`) |

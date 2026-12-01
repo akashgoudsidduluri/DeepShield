@@ -74,7 +74,9 @@ export function ExplanationPanel({ explanation }: ExplanationPanelProps) {
                 </span>
 
                 <span className="ml-auto font-mono text-xs text-gray-300 shrink-0">
-                  {item.score.toFixed(1)}% → +{item.points.toFixed(1)}
+                  {item.kind === 'uncertainty'
+                    ? `${item.score.toFixed(1)}% → +${item.points.toFixed(1)} uncertainty`
+                    : `${item.score.toFixed(1)}% → +${item.points.toFixed(1)}`}
                 </span>
               </div>
             ))}
@@ -86,7 +88,8 @@ export function ExplanationPanel({ explanation }: ExplanationPanelProps) {
             score, proportional to each signal's evidence strength. These are
             evidence contributions, not definitive causal explanations: they
             show how the score was composed, not why the underlying models
-            reached their verdicts.
+            reached their verdicts. Uncertainty points are residual
+            uncertainty, not detected manipulation.
           </p>
         </div>
       )}

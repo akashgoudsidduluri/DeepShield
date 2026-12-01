@@ -35,6 +35,7 @@ cannot run, this module raises and the API returns an error with no image.
 from __future__ import annotations
 
 import base64
+import importlib.util
 import io
 import logging
 import math
@@ -202,6 +203,37 @@ def model_path() -> Path:
         return Path(configured).expanduser()
 
     return Path(__file__).resolve().parent.parent / "models" / "best_model.pt"
+
+
+def explain_availability() -> Dict[str, Any]:
+    """Report whether POST /explain can run on this host, without importing torch.
+
+    Checks only module specs (``importlib.util.find_spec``) plus checkpoint
+    existence, so calling it from /health is cheap and cannot trigger a
+    torch import or a model load. ``missing`` lists what is absent; when it
+    is empty the heatmap path is available.
+    """
+    missing: list[str] = []
+    for spec_name, label in (
+        ("PIL", "Pillow"),
+        ("numpy", "numpy"),
+        ("torch", "torch"),
+        ("cv2", "opencv (cv2)"),
+    ):
+        if importlib.util.find_spec(spec_name) is None:
+            missing.append(label)
+    if not model_path().is_file():
+        missing.append("model weights (best_model.pt)")
+    if missing:
+        return {
+            "available": False,
+            "reason": (
+                "Visual explanations are not installed on this server: "
+                f"missing {', '.join(missing)}."
+            ),
+            "missing": missing,
+        }
+    return {"available": True, "reason": None, "missing": []}
 
 
 # --------------------------------------------------------------------------

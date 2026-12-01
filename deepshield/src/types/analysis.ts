@@ -16,11 +16,14 @@ export interface ProviderOutcome {
 
 // One detector's share of the final risk score, allocated proportionally to
 // its evidence score so all points sum to riskScore (within rounding).
+// kind "uncertainty" marks residual uncertainty (an authentic verdict with
+// no manipulation evidence), which must never be presented as evidence.
 export interface ExplanationContribution {
   name: string;
   value: string;
   score: number;
   points: number;
+  kind?: 'evidence' | 'uncertainty';
 }
 
 export interface AnalysisExplanation {
@@ -28,6 +31,8 @@ export interface AnalysisExplanation {
   reasons: string[];
   contributions: ExplanationContribution[];
   caveat?: string;
+  // Residual uncertainty (0-100), present on authentic verdicts only.
+  uncertainty?: number;
 }
 
 // Local Grad-CAM explanation from POST /explain. Deliberately separate from

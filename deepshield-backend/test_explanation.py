@@ -179,7 +179,14 @@ class TestBitMindNormalization:
         assert p["risk_score"] == 10.0
         assert p["risk_level"] == "LOW"
 
-        total = sum(c["points"] for c in p["explanation"]["contributions"])
+        contributions = p["explanation"]["contributions"]
+        assert len(contributions) == 1
+        assert contributions[0]["name"] == "Residual uncertainty"
+        assert contributions[0]["kind"] == "uncertainty"
+        assert contributions[0]["points"] == 10.0
+        assert p["explanation"]["uncertainty"] == 10.0
+
+        total = sum(c["points"] for c in contributions)
         assert abs(total - 10.0) <= 0.05
 
     def test_confidence_out_of_range_is_clamped(self):
@@ -188,10 +195,79 @@ class TestBitMindNormalization:
         assert p["risk_score"] == 100.0
 
     def test_asymmetry_between_authentic_and_ai_algo_scores(self):
-        # Confirms absence of redundant signals in contributions
+        # Confirms absence of redundant signals in contributions: the single
+        # authentic contribution is residual uncertainty, not a no-signal
+        # detector taking credit for the risk points.
         p = normalize_bitmind({"isAI": False, "confidence": 0.5}, "video")
 
+        contributions = p["explanation"]["contributions"]
+        assert len(contributions) == 1
+        assert contributions[0]["name"] == "Residual uncertainty"
+        assert contributions[0]["kind"] == "uncertainty"
+        assert "only 50.0%" in (p["explanation"]["caveat"] or "")
+
+
+class TestAuthenticExplanation:
+    def test_authentic_summary_uses_low_threshold_not_high(self):
+        p = normalize_bitmind({"isAI": False, "confidence": 0.737}, "image")
+
+        summary = p["explanation"]["summary"]
+        assert "below the 30% low-risk threshold" in summary
+        assert "70%" not in summary
+        assert "not detected manipulation" in summary
+
+    def test_authentic_reasons_do_not_credit_no_signal_detector(self):
+        p = normalize_bitmind({"isAI": False, "confidence": 0.737}, "image")
+
+        reasons = p["explanation"]["reasons"]
+        assert not any("AI Generation Detection" in r for r in reasons)
+        assert not any("Largest contributor" in r for r in reasons)
+        assert any(
+            "Residual uncertainty accounts for all 26.3 points" in r
+            for r in reasons
+        )
+        assert any(
+            "residual uncertainty, not evidence of manipulation" in r
+            for r in reasons
+        )
+
+    def test_authentic_weak_confidence_gets_weak_caveat(self):
+        p = normalize_bitmind({"isAI": False, "confidence": 0.737}, "image")
+
+        assert p["risk_score"] == 26.3
         assert len(p["explanation"]["contributions"]) == 1
+        assert p["explanation"]["contributions"][0]["kind"] == "uncertainty"
+        assert p["explanation"]["uncertainty"] == 26.3
+
+        caveat = p["explanation"]["caveat"] or ""
+        assert "only 73.7%" in caveat
+        assert "single detector" in caveat
+        assert "inconclusive" in caveat
+
+    def test_authentic_strong_confidence_keeps_generic_caveat(self):
+        p = normalize_bitmind({"isAI": False, "confidence": 0.9}, "image")
+
+        caveat = p["explanation"]["caveat"] or ""
+        assert "only 90.0%" not in caveat
+        assert "single detector" in caveat
+
+    def test_ai_generated_still_splits_evidence_points(self):
+        payload = dict(
+            BASE,
+            risk_score=60.0,
+            signals=[
+                {"name": "A", "value": "a", "score": 75.0},
+                {"name": "B", "value": "b", "score": 25.0},
+            ],
+        )
+        e = build_explanation(payload)
+
+        assert all(c["kind"] == "evidence" for c in e["contributions"])
+        assert [c["points"] for c in e["contributions"]] == [45.0, 15.0]
+
+        total = sum(c["points"] for c in e["contributions"])
+        assert abs(total - 60.0) <= 0.05
+        assert any("Largest contributor" in r for r in e["reasons"])
 
 
 class TestRealityDefenderNormalization:
@@ -231,6 +307,10 @@ class TestRealityDefenderNormalization:
         assert p["explanation"]["caveat"]  # single/zero detector honesty
 
     def test_model_without_score_is_reported_without_points(self):
+        # Authentic verdicts no longer split risk points across per-model
+        # signals: the whole score is residual uncertainty, so a model
+        # without a score cannot leak points in through the back door —
+        # and neither can a scored model.
         result = {
             "status": "AUTHENTIC",
             "score": 0.2,
@@ -240,7 +320,10 @@ class TestRealityDefenderNormalization:
             ],
         }
         p = normalize_reality_defender(result)
-        contributed = [c for c in p["explanation"]["contributions"] if c["points"] > 0]
+        contributions = p["explanation"]["contributions"]
 
-        assert len(contributed) == 1
-        assert contributed[0]["name"] == "M2"
+        assert len(contributions) == 1
+        assert contributions[0]["name"] == "Residual uncertainty"
+        assert contributions[0]["kind"] == "uncertainty"
+        assert contributions[0]["points"] == 20.0
+        assert p["explanation"]["uncertainty"] == 20.0

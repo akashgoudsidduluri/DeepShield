@@ -121,12 +121,19 @@ export function VisualExplanation({ file }: VisualExplanationProps) {
             </div>
           </div>
 
-          <button
-            onClick={run}
-            className="px-4 py-2 text-sm font-medium text-white bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 transition-colors"
-          >
-            Try again
-          </button>
+          {error.code === 'model_unavailable' ? (
+            <p className="text-xs text-gray-500">
+              Visual explanations are not installed on this deployment, so
+              retrying cannot succeed. The provider result above is unaffected.
+            </p>
+          ) : (
+            <button
+              onClick={run}
+              className="px-4 py-2 text-sm font-medium text-white bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 transition-colors"
+            >
+              Try again
+            </button>
+          )}
         </div>
       )}
 
