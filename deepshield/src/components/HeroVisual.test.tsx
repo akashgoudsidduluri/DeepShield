@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { HeroVisual } from './HeroVisual';
 
 /**
- * jsdom has no WebGL, so HeroVisual must render the static poster —
- * never a blank canvas — with the example card's real numbers intact.
+ * The hero visual is a dependency-free 2D canvas instrument (wireframe
+ * icosahedron + measurement ring + scan sweep). In jsdom the canvas has
+ * no 2D context, so drawing is a no-op — but the canvas element, the
+ * example card's real numbers, and the Pause motion button must render.
  */
 describe('HeroVisual', () => {
-  it('renders the static shield poster without WebGL', () => {
+  it('renders the canvas instrument', () => {
     render(<HeroVisual />);
-    expect(
-      screen.getByRole('img', { name: /Shield with a risk gauge at 13\.4 percent/i }),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId('hero-instrument')).toBeInTheDocument();
   });
 
   it('keeps the example result card with the real measured numbers', () => {
@@ -22,10 +22,17 @@ describe('HeroVisual', () => {
     expect(screen.getByText('LOW')).toBeInTheDocument();
   });
 
-  it('shows no pause button when the canvas is not rendered', () => {
+  it('always shows the Pause motion button and toggles it', () => {
     render(<HeroVisual />);
+    const button = screen.getByRole('button', { name: /Pause motion/i });
+    expect(button).toBeInTheDocument();
+    fireEvent.click(button);
     expect(
-      screen.queryByRole('button', { name: /Pause motion|Resume motion/i }),
-    ).not.toBeInTheDocument();
+      screen.getByRole('button', { name: /Resume motion/i }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Resume motion/i }));
+    expect(
+      screen.getByRole('button', { name: /Pause motion/i }),
+    ).toBeInTheDocument();
   });
 });

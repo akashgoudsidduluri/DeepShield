@@ -5,7 +5,7 @@ describe('initMotion', () => {
   it('is a no-op in the test environment: no classes, no errors, cleanup is safe', () => {
     const root = document.createElement('div');
     root.innerHTML =
-      '<h1><span data-hero-line>Can You Trust</span></h1>' +
+      '<h1 data-hero-fade>Can You Trust</h1>' +
       '<section data-reveal-group><article data-reveal-item>card</article></section>';
     document.body.appendChild(root);
 

@@ -60,12 +60,13 @@ region averages.
 
 - `deepshield/` — React 19 + Vite + Tailwind 4 frontend, plus `server.js`
   (single-port launcher: backend child process + API proxy + Vite middleware).
-  The homepage is a Three.js (React Three Fiber + drei) shield hero with a
-  risk-gauge arc, driven by scroll (keyframes) and pointer tilt, plus a
-  GSAP + ScrollTrigger + Lenis motion system (staggered reveals, parallax,
-  magnetic hover, custom cursor) in `src/motion/` — all with reduced-motion
-  and static fallbacks. The numbers on the homepage are measured, not
-  marketed: image verdicts 0.69–1.45 s live, BitMind free tier 100 req/month.
+  The homepage runs one restrained motion system throughout — a
+  dependency-free 2D canvas instrument in the hero (fine wireframe
+  icosahedron, measurement ring, thin scan line, slow drift) plus a single
+  GSAP + Lenis reveal preset (fade + 14px rise) on every section, with
+  reduced-motion and static fallbacks. No Three.js, no mascot shapes, no
+  bouncy effects. The numbers on the homepage are measured, not marketed:
+  image verdicts 0.69–1.45 s live, BitMind free tier 100 req/month.
 - `deepshield-backend/` — FastAPI backend: media-type detection, provider
   routing, response normalization (`risk_score`, `risk_level`, `prediction`,
   `signals`), local image forensics (`services/forensics.py`, Pillow +

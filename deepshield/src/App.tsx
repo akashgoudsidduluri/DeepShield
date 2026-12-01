@@ -16,7 +16,6 @@ import { analyzeMedia } from './services/analysisService';
 import { AnalysisResult } from './types/analysis';
 import { motion } from 'motion/react';
 import { HeroVisual } from './components/HeroVisual';
-import { CustomCursor } from './components/CustomCursor';
 import { initMotion } from './motion/motionSystem';
 import { StatsSection } from './components/StatsSection';
 import { LiveStatusStrip } from './components/LiveStatusStrip';
@@ -126,12 +125,10 @@ export default function App() {
       <div className="fixed inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_55%_at_50%_-10%,rgba(6,182,212,0.14),transparent_70%),radial-gradient(ellipse_60%_45%_at_85%_110%,rgba(139,124,255,0.12),transparent_70%),linear-gradient(180deg,#ffffff_0%,#f3f6fb_55%,#e9eef6_100%)]" />
         <div data-parallax-layer data-parallax-speed="0.06" className="ds-orb-a absolute top-[-12%] left-[-8%] w-[42%] h-[42%] rounded-full bg-cyan-accent/20 blur-[130px]" />
-        <div data-parallax-layer data-parallax-speed="-0.05" className="ds-orb-b absolute bottom-[-12%] right-[-8%] w-[38%] h-[38%] rounded-full bg-violet-glow/15 blur-[130px]" />
+        <div data-parallax-layer data-parallax-speed="-0.05" className="ds-orb-b absolute bottom-[-12%] right-[-8%] w-[38%] h-[38%] rounded-full bg-slate-400/15 blur-[130px]" />
         <div data-parallax-layer data-parallax-speed="0.12" className="ds-bg-grid absolute -inset-y-[10%] inset-x-0" />
         <div className="ds-bg-noise absolute inset-0" />
       </div>
-
-      <CustomCursor />
 
       <Navbar />
 
@@ -155,17 +152,10 @@ export default function App() {
                   AI-Powered Deepfake Detection
                 </p>
 
-                <h1 className="mt-6 text-4xl md:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight leading-[1.05] mb-6">
-                  <span className="motion-line-mask">
-                    <span className="motion-line" data-hero-line>Can You Trust</span>
-                  </span>{' '}
-                  <span className="motion-line-mask">
-                    <span
-                      className="motion-line text-transparent bg-clip-text bg-gradient-to-r from-accent-deep via-cyan-accent to-violet-500"
-                      data-hero-line
-                    >
-                      What You See?
-                    </span>
+                <h1 data-hero-fade className="mt-6 text-4xl md:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight leading-[1.05] mb-6">
+                  Can You Trust{' '}
+                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-accent-deep via-cyan-accent to-violet-500">
+                    What You See?
                   </span>
                 </h1>
 

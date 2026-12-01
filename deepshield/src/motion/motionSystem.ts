@@ -2,7 +2,6 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
-import { heroScroll, heroGauge } from './scrollProgress';
 
 // Registered lazily inside initMotion (after the reduced-motion / test
 // guards) — never at module import time, so importing this module in
@@ -12,12 +11,20 @@ let gsapReady = false;
 function ensureGsap() {
   if (gsapReady) return;
   gsap.registerPlugin(ScrollTrigger);
-  gsap.defaults({ ease: 'power3.out', duration: 0.85 });
+  gsap.defaults({ ease: 'power3.out', duration: 0.8 });
   gsapReady = true;
 }
 
 /**
- * The one motion system for the homepage (cinematic-gsap-lenis-motion-system).
+ * The one motion system for the homepage (cinematic-gsap-lenis-motion-system,
+ * restrained to a single language).
+ *
+ * ONE reveal, everywhere: fade + 14px rise, power3.out, 0.8s, staggered
+ * 0.07s inside groups, trigger "top 85%", once. No blur, no scale, no
+ * masked lines, no pops, no magnetic hover, no custom cursor — the
+ * previous version's cartoon layer (3D shield, sparkles, cursor) was
+ * rejected by the user, and this system is deliberately the quiet one:
+ * the page reads as a serious security instrument.
  *
  * One scroll source: Lenis drives the scroll, ScrollTrigger reads it.
  * Initial hidden states are set by GSAP only — never by CSS — so with
@@ -34,9 +41,6 @@ export function initMotion(root: HTMLElement): () => void {
   const reduceMotion =
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const coarsePointer =
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(pointer: coarse)').matches;
   // jsdom has no layout: ScrollTrigger positions are all zero and reveals
   // can never fire, so motion stays off and content stays visible.
   const isTest = import.meta.env.MODE === 'test';
@@ -65,15 +69,8 @@ export function initMotion(root: HTMLElement): () => void {
   const ctx = gsap.context(() => {
     initHeroIntro();
     initHeroScroll();
-    initTextReveals();
     initScrollReveals();
     initParallax();
-    // Magnetic hover + custom cursor are fine-pointer only: on touch the
-    // pointermove pull would fight scrolling on the buttons.
-    if (!coarsePointer) {
-      initMagnetic();
-      initCursor();
-    }
   }, root);
 
   const onLoad = () => ScrollTrigger.refresh();
@@ -93,124 +90,66 @@ export function initMotion(root: HTMLElement): () => void {
 }
 
 /* ------------------------------------------------------------------ */
-/* Hero intro: background first, headline lines second, copy third,    */
-/* CTA/card last — then the example result assembles itself.           */
+/* The one reveal: fade + 14px rise. Used by the hero intro and by     */
+/* every section below it — same from-state, same ease, same trigger.  */
 /* ------------------------------------------------------------------ */
 
+const REVEAL_FROM = { y: 14, autoAlpha: 0 } as const;
+const REVEAL_TO = { y: 0, autoAlpha: 1 } as const;
+const REVEAL_TRIGGER = 'top 85%';
+
 function initHeroIntro() {
-  const lines = gsap.utils.toArray<HTMLElement>('[data-hero-line]');
-  const fades = gsap.utils.toArray<HTMLElement>('[data-hero-fade]');
   const visual = document.querySelector('[data-hero-visual]');
+  const fades = gsap.utils.toArray<HTMLElement>('[data-hero-fade]');
   const card = document.querySelector('[data-hero-card]');
   const gaugeBar = document.querySelector('[data-gauge-bar]');
-  const gaugeNumber = document.querySelector('[data-gauge-number]');
-  const badge = document.querySelector('[data-hero-badge]');
-  if (!lines.length && !visual) return;
+  if (!visual && !fades.length) return;
 
-  const tl = gsap.timeline({ defaults: { ease: 'power4.out' } });
+  const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
 
   if (visual) {
-    tl.fromTo(
-      visual,
-      { autoAlpha: 0, scale: 0.94, y: 24 },
-      { autoAlpha: 1, scale: 1, y: 0, duration: 1.1 },
-      0.1,
-    );
-  }
-  if (lines.length) {
-    tl.fromTo(
-      lines,
-      { yPercent: 110, autoAlpha: 0, filter: 'blur(8px)' },
-      {
-        yPercent: 0,
-        autoAlpha: 1,
-        filter: 'blur(0px)',
-        duration: 1,
-        stagger: 0.11,
-      },
-      0.25,
-    );
+    tl.fromTo(visual, REVEAL_FROM, { ...REVEAL_TO, duration: 0.8 }, 0.05);
   }
   if (fades.length) {
     tl.fromTo(
       fades,
-      { y: 18, autoAlpha: 0 },
-      { y: 0, autoAlpha: 1, duration: 0.8, stagger: 0.08 },
-      0.55,
+      REVEAL_FROM,
+      { ...REVEAL_TO, duration: 0.8, stagger: 0.08 },
+      0.2,
     );
   }
   if (card) {
     tl.fromTo(
       card,
-      { y: 16, autoAlpha: 0 },
-      { y: 0, autoAlpha: 1, duration: 0.7, ease: 'power3.out' },
-      0.9,
+      REVEAL_FROM,
+      { ...REVEAL_TO, duration: 0.8 },
+      0.55,
     );
   }
-
-  // The example result assembles: the 3D gauge ring sweeps, the DOM bar
-  // fills, the number counts to 13.4, then the LOW badge pops.
-  const counter = { v: 0 };
-  tl.to(
-    heroGauge,
-    { value: 0.134, duration: 1.1, ease: 'power3.inOut' },
-    1.0,
-  );
+  // The gauge bar fills once, slowly, like a meter reading — not a pop.
   if (gaugeBar) {
     tl.fromTo(
       gaugeBar,
       { width: '0%' },
-      { width: '13.4%', duration: 1.1, ease: 'power3.inOut' },
-      1.0,
-    );
-  }
-  if (gaugeNumber) {
-    tl.to(
-      counter,
-      {
-        v: 13.4,
-        duration: 1.1,
-        ease: 'power3.inOut',
-        onUpdate: () => {
-          gaugeNumber.textContent = counter.v.toFixed(1);
-        },
-      },
-      1.0,
-    );
-  }
-  if (badge) {
-    tl.fromTo(
-      badge,
-      { scale: 0.6, autoAlpha: 0 },
-      { scale: 1, autoAlpha: 1, duration: 0.45, ease: 'power3.out' },
-      1.95,
+      { width: '13.4%', duration: 1.0, ease: 'power3.out' },
+      0.6,
     );
   }
 }
 
 /* ------------------------------------------------------------------ */
-/* Hero scroll story: ONE scroll source feeding the 3D scene.          */
+/* Hero scroll: copy drifts up and fades slightly as the scanner       */
+/* arrives; the visual sinks a touch slower, so the layers separate    */
+/* with depth. Small distances only — the hero stays readable.         */
 /* ------------------------------------------------------------------ */
 
 function initHeroScroll() {
   const hero = document.querySelector('#ds-hero');
   if (!hero) return;
 
-  ScrollTrigger.create({
-    trigger: hero,
-    start: 'top top',
-    end: () => `+=${window.innerHeight * 0.8}`,
-    scrub: 1.2,
-    onUpdate: (self) => {
-      heroScroll.value = self.progress;
-    },
-  });
-
-  // Hero copy drifts up and fades as the scanner arrives; the visual
-  // sinks slightly slower, so the two layers separate with depth.
   gsap.to('[data-hero-copy]', {
-    y: -48,
-    autoAlpha: 0.25,
+    y: -24,
+    autoAlpha: 0.5,
     ease: 'none',
     scrollTrigger: {
       trigger: hero,
@@ -220,7 +159,7 @@ function initHeroScroll() {
     },
   });
   gsap.to('[data-hero-visual]', {
-    y: 36,
+    y: 20,
     ease: 'none',
     scrollTrigger: {
       trigger: hero,
@@ -232,36 +171,8 @@ function initHeroScroll() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Scroll reveals: every section, start "top 82%", once.               */
+/* Scroll reveals: the same fade + 14px rise for every section.        */
 /* ------------------------------------------------------------------ */
-
-const revealPresets: Record<string, gsap.TweenVars> = {
-  'fade-up': { y: 32, autoAlpha: 0 },
-  'blur-in': { y: 18, autoAlpha: 0, filter: 'blur(10px)' },
-  scale: { scale: 0.96, autoAlpha: 0 },
-};
-
-function initTextReveals() {
-  // Section headings use the masked-line treatment only where the markup
-  // already splits lines; everywhere else the fade-up reveal applies.
-  gsap.utils.toArray<HTMLElement>("[data-motion-text='lines']").forEach((el) => {
-    const lines = el.querySelectorAll('.motion-line');
-    if (!lines.length) return;
-    gsap.fromTo(
-      lines,
-      { yPercent: 100, autoAlpha: 0, filter: 'blur(8px)' },
-      {
-        yPercent: 0,
-        autoAlpha: 1,
-        filter: 'blur(0px)',
-        duration: 1,
-        ease: 'power4.out',
-        stagger: 0.11,
-        scrollTrigger: { trigger: el, start: 'top 84%', once: true },
-      },
-    );
-  });
-}
 
 function initScrollReveals() {
   gsap.utils.toArray<HTMLElement>('[data-reveal-group]').forEach((group) => {
@@ -269,15 +180,13 @@ function initScrollReveals() {
     if (!items.length) return;
     gsap.fromTo(
       items,
-      { y: 36, autoAlpha: 0, filter: 'blur(8px)' },
+      REVEAL_FROM,
       {
-        y: 0,
-        autoAlpha: 1,
-        filter: 'blur(0px)',
-        duration: 0.95,
-        ease: 'power4.out',
-        stagger: 0.075,
-        scrollTrigger: { trigger: group, start: 'top 82%', once: true },
+        ...REVEAL_TO,
+        duration: 0.8,
+        ease: 'power3.out',
+        stagger: 0.07,
+        scrollTrigger: { trigger: group, start: REVEAL_TRIGGER, once: true },
       },
     );
   });
@@ -285,16 +194,12 @@ function initScrollReveals() {
   gsap.utils
     .toArray<HTMLElement>('[data-reveal]:not([data-reveal-item])')
     .forEach((el) => {
-      const preset = revealPresets[el.dataset.reveal ?? ''] ?? revealPresets['fade-up'];
-      gsap.fromTo(el, preset, {
-        y: 0,
-        autoAlpha: 1,
-        filter: 'blur(0px)',
-        scale: 1,
-        duration: 0.9,
-        ease: 'power4.out',
+      gsap.fromTo(el, REVEAL_FROM, {
+        ...REVEAL_TO,
+        duration: 0.8,
+        ease: 'power3.out',
         delay: Number(el.dataset.revealDelay ?? 0),
-        scrollTrigger: { trigger: el, start: 'top 84%', once: true },
+        scrollTrigger: { trigger: el, start: REVEAL_TRIGGER, once: true },
       });
     });
 }
@@ -319,50 +224,4 @@ function initParallax() {
       },
     });
   });
-}
-
-/* ------------------------------------------------------------------ */
-/* Magnetic hover (fine pointers only) + custom cursor.                */
-/* ------------------------------------------------------------------ */
-
-function initMagnetic() {
-  gsap.utils.toArray<HTMLElement>('[data-magnetic]').forEach((el) => {
-    const strength = Number(el.dataset.magnetic ?? 0.18);
-    const xTo = gsap.quickTo(el, 'x', { duration: 0.45, ease: 'power3.out' });
-    const yTo = gsap.quickTo(el, 'y', { duration: 0.45, ease: 'power3.out' });
-    el.addEventListener('pointermove', (event) => {
-      const rect = el.getBoundingClientRect();
-      xTo((event.clientX - rect.left - rect.width / 2) * strength);
-      yTo((event.clientY - rect.top - rect.height / 2) * strength);
-    });
-    el.addEventListener('pointerleave', () => {
-      xTo(0);
-      yTo(0);
-    });
-  });
-}
-
-function initCursor() {
-  const cursor = document.querySelector<HTMLElement>('[data-cursor]');
-  if (!cursor) return;
-  const label = cursor.querySelector<HTMLElement>('[data-cursor-label]');
-  const xTo = gsap.quickTo(cursor, 'x', { duration: 0.35, ease: 'power3.out' });
-  const yTo = gsap.quickTo(cursor, 'y', { duration: 0.35, ease: 'power3.out' });
-  document.addEventListener('pointermove', (event) => {
-    xTo(event.clientX);
-    yTo(event.clientY);
-  });
-  gsap.utils
-    .toArray<HTMLElement>('[data-cursor-label]')
-    .filter((target) => !cursor.contains(target))
-    .forEach((target) => {
-      target.addEventListener('pointerenter', () => {
-        if (label) label.textContent = target.dataset.cursorLabel ?? '';
-        gsap.to(cursor, { scale: 1.75, duration: 0.35, ease: 'power3.out' });
-      });
-      target.addEventListener('pointerleave', () => {
-        if (label) label.textContent = '';
-        gsap.to(cursor, { scale: 1, duration: 0.35, ease: 'power3.out' });
-      });
-    });
 }
