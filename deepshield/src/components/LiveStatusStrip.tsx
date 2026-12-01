@@ -1,6 +1,4 @@
-import { motion } from 'motion/react';
 import { FileImage, FileVideo, FileAudio, ScanFace } from 'lucide-react';
-import { useInViewOnce } from './useInViewOnce';
 
 /**
  * Honest live-status strip for the homepage. Each format shows its real
@@ -55,24 +53,21 @@ const DOT_STYLES = {
 } as const;
 
 export function LiveStatusStrip() {
-  const { ref, inView } = useInViewOnce();
   return (
     <section aria-label="Live service status" className="w-full max-w-5xl mx-auto mt-12 md:mt-14">
-      <div className="text-center">
+      <div data-reveal="fade-up" className="text-center">
         <p className="ds-eyebrow">Live status</p>
         <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-900 md:text-3xl">
           What&apos;s working right now
         </h2>
       </div>
-      <div ref={ref} className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {ITEMS.map((item, i) => {
+      <div data-reveal-group className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {ITEMS.map((item) => {
           const Icon = item.icon;
           return (
-            <motion.div
+            <div
               key={item.key}
-              initial={{ opacity: 0, y: 16 }}
-              animate={inView ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 }}
-              transition={{ duration: 0.45, delay: i * 0.07, ease: 'easeOut' }}
+              data-reveal-item
               className="ds-card ds-card-hover flex items-start gap-3 px-4 py-4"
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-electric-blue/25 bg-cyan-accent/10 text-electric-blue">
@@ -95,7 +90,7 @@ export function LiveStatusStrip() {
                   {item.note}
                 </span>
               </span>
-            </motion.div>
+            </div>
           );
         })}
       </div>

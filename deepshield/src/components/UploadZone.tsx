@@ -151,7 +151,11 @@ export function UploadZone({ onFileSelect }: UploadZoneProps) {
           Audio analysis is temporarily unavailable.
         </p>
 
-        <label className="ds-btn-primary relative z-10 cursor-pointer">
+        <label
+          data-magnetic="0.25"
+          data-cursor-label="Browse"
+          className="ds-btn-primary relative z-10 cursor-pointer"
+        >
           <span>Choose File</span>
           <input
             type="file"

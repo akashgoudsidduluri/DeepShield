@@ -1,6 +1,4 @@
-import { motion } from 'motion/react';
 import { ScanEye, AudioWaveform, Fingerprint, Lock } from 'lucide-react';
-import { useInViewOnce } from './useInViewOnce';
 
 const CHECKS = [
   {
@@ -38,10 +36,9 @@ const STATUS_STYLES = {
 } as const;
 
 export function WhatWeCheck() {
-  const { ref, inView } = useInViewOnce();
   return (
     <section aria-label="What DeepShield checks" className="w-full max-w-5xl mx-auto mt-16 md:mt-20">
-      <div className="text-center">
+      <div data-reveal="fade-up" className="text-center">
         <p className="ds-eyebrow">What we check</p>
         <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-900 md:text-3xl">
           Three lenses, not one black box
@@ -52,15 +49,13 @@ export function WhatWeCheck() {
         </p>
       </div>
 
-      <div ref={ref} className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-3">
-        {CHECKS.map((check, i) => {
+      <div data-reveal-group className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-3">
+        {CHECKS.map((check) => {
           const Icon = check.icon;
           return (
-            <motion.article
+            <article
               key={check.key}
-              initial={{ opacity: 0, y: 22 }}
-              animate={inView ? { opacity: 1, y: 0 } : { opacity: 0, y: 22 }}
-              transition={{ duration: 0.5, delay: i * 0.1, ease: 'easeOut' }}
+              data-reveal-item
               className="ds-card ds-card-hover flex flex-col px-5 py-6"
             >
               <div className="mb-4 flex items-center justify-between gap-2">
@@ -83,16 +78,15 @@ export function WhatWeCheck() {
               <p className="mt-4 border-t border-slate-200/70 pt-3 text-xs font-semibold text-slate-500">
                 {check.foot}
               </p>
-            </motion.article>
+            </article>
           );
         })}
       </div>
 
       {/* Grad-CAM note — the locked card, explained in one line */}
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={inView ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 }}
-        transition={{ duration: 0.5, delay: 0.15, ease: 'easeOut' }}
+      <div
+        data-reveal="fade-up"
+        data-reveal-delay="0.15"
         className="ds-card mt-4 flex items-start gap-3 px-5 py-4"
       >
         <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-500/10 text-slate-500">
@@ -104,7 +98,7 @@ export function WhatWeCheck() {
           more than the free server has. They return when DeepShield moves to a bigger instance;
           until then we show the lock, never a fake heatmap.
         </p>
-      </motion.div>
+      </div>
     </section>
   );
 }

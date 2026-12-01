@@ -56,7 +56,10 @@ describe('How it works and what we check', () => {
 describe('Hero visual', () => {
   it('renders the example result card with the real measured numbers', () => {
     render(<HeroVisual />);
-    expect(screen.getByText(/LIKELY AUTHENTIC · Risk 13.4/)).toBeInTheDocument();
+    // The risk number is its own element so the hero timeline can count
+    // it up to 13.4; assert the two parts separately.
+    expect(screen.getByText(/LIKELY AUTHENTIC · Risk/)).toBeInTheDocument();
+    expect(screen.getByText('13.4')).toBeInTheDocument();
     expect(
       screen.getByText(/Example result — test photo, measured live in 0.69s/)
     ).toBeInTheDocument();

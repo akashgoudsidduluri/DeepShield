@@ -90,6 +90,8 @@ export function FilePreview({ file, onRemove, onAnalyze }: FilePreviewProps) {
         <div className="p-6 flex justify-center border-t border-slate-200/70 bg-white/60">
           <button
             onClick={onAnalyze}
+            data-magnetic="0.2"
+            data-cursor-label="Analyze"
             className="ds-btn-primary text-base"
           >
             <ShieldAlert className="h-5 w-5" aria-hidden="true" />

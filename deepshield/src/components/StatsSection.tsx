@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { motion } from 'motion/react';
 import { Timer, Layers, FileCheck, Globe } from 'lucide-react';
 import { useInViewOnce } from './useInViewOnce';
 
@@ -69,20 +68,17 @@ const STATS = [
   },
 ] as const;
 
-function StatCard({ stat, started, index }: {
+function StatCard({ stat, started }: {
   stat: (typeof STATS)[number];
   started: boolean;
-  index: number;
   key?: string;
 }) {
   const counted = useCountUp(stat.countUp ?? 0, started);
   const Icon = stat.icon;
   const display = stat.countUp === null ? stat.big : String(counted);
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 22 }}
-      animate={started ? { opacity: 1, y: 0 } : { opacity: 0, y: 22 }}
-      transition={{ duration: 0.55, delay: index * 0.09, ease: 'easeOut' }}
+    <div
+      data-reveal-item
       className="ds-card ds-card-hover relative overflow-hidden px-5 py-6"
     >
       <div
@@ -100,7 +96,7 @@ function StatCard({ stat, started, index }: {
       </p>
       <p className="mt-1.5 text-sm font-semibold text-slate-800">{stat.label}</p>
       <p className="mt-1 text-xs leading-relaxed text-slate-500">{stat.sub}</p>
-    </motion.div>
+    </div>
   );
 }
 
@@ -109,7 +105,7 @@ export function StatsSection() {
   return (
     <section aria-label="DeepShield in numbers" className="w-full max-w-5xl mx-auto mt-16 md:mt-20">
       <div ref={ref}>
-        <div className="text-center">
+        <div data-reveal="fade-up" className="text-center">
           <p className="ds-eyebrow">DeepShield in numbers</p>
           <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-900 md:text-3xl">
             Measured, not marketed
@@ -119,9 +115,9 @@ export function StatsSection() {
             provider&apos;s published plan — no inflated totals.
           </p>
         </div>
-        <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {STATS.map((stat, i) => (
-            <StatCard key={stat.key} stat={stat} started={inView} index={i} />
+        <div data-reveal-group className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {STATS.map((stat) => (
+            <StatCard key={stat.key} stat={stat} started={inView} />
           ))}
         </div>
       </div>

@@ -32,6 +32,28 @@ request budget or when too many analyses are already running. Counters are
 in-process, so they are per-worker: a multi-worker or multi-instance deployment
 needs a shared store instead.
 
+## Local forensics (images only, no new dependencies)
+
+`services/forensics.py` runs on every image upload, before the provider call,
+using only Pillow + numpy (already in `requirements.txt`). It returns a
+`forensics` object on the `/analyze` success payload — and on the `424`
+provider-error detail, so the evidence survives a provider outage:
+
+- **EXIF/metadata**: format, dimensions, mode, camera/software/date tags as
+  found (absent EXIF is reported neutrally, never as proof of AI generation;
+  GPS is presence-only, coordinates are never surfaced).
+- **JPEG error-level analysis (ELA)**: the image is re-saved at JPEG quality
+  90 on a ≤800 px copy; per-pixel difference gives mean/max/std, a 4×4 grid
+  of region averages, hotspot blocks (>2σ outlier and ≥4.0), and an amplified
+  base64 PNG thumbnail (≤100 KB). ELA is a hint of inconsistent compression,
+  never proof of fakery.
+- **Evidence only**: forensics never changes the risk score, verdict, or
+  confidence — BitMind remains the scorer.
+
+The module is imported lazily, so the app still boots (and `/explain` still
+answers) on installs without numpy: a missing import just means forensics
+reports `available: false`.
+
 ## Visual explanations (`POST /explain`, optional)
 
 Separate from `/analyze`: a local EfficientNet-B4 face classifier produces a

@@ -28,7 +28,16 @@ DeepShield answers one question: **can this media be trusted?**
 |---|---|---|
 | Images | [BitMind](https://bitmind.ai) AI-generation detection | |
 | Videos | BitMind video deepfake detection | longer timeouts |
-| Audio | [Reality Defender](https://www.realitydefender.com) multi-model ensemble | per-model scores surfaced in the UI |
+| Audio | [Reality Defender](https://www.realitydefender.com) multi-model ensemble | per-model scores surfaced in the UI; **currently paused on this deployment** — Reality Defender's free plan blocks audio uploads (see Status below) |
+
+Every image also gets DeepShield's own on-server check — **local forensics**
+(`deepshield-backend/services/forensics.py`): camera metadata (EXIF) plus
+JPEG error-level analysis (ELA), computed with Pillow + numpy and zero
+external calls. It is **evidence only**: it never changes the risk score,
+verdict, or confidence, and it is attached to the result even when the
+provider fails. The UI shows it as "Local file forensics" inside the
+"How the score was computed" panel, with the ELA image and a 4×4 grid of
+region averages.
 
 > DeepShield does **not** train its own models — it orchestrates
 > state-of-the-art third-party detectors and translates their raw output
@@ -51,9 +60,16 @@ DeepShield answers one question: **can this media be trusted?**
 
 - `deepshield/` — React 19 + Vite + Tailwind 4 frontend, plus `server.js`
   (single-port launcher: backend child process + API proxy + Vite middleware).
+  The homepage is a Three.js (React Three Fiber + drei) shield hero with a
+  risk-gauge arc, driven by scroll (keyframes) and pointer tilt, plus a
+  GSAP + ScrollTrigger + Lenis motion system (staggered reveals, parallax,
+  magnetic hover, custom cursor) in `src/motion/` — all with reduced-motion
+  and static fallbacks. The numbers on the homepage are measured, not
+  marketed: image verdicts 0.69–1.45 s live, BitMind free tier 100 req/month.
 - `deepshield-backend/` — FastAPI backend: media-type detection, provider
   routing, response normalization (`risk_score`, `risk_level`, `prediction`,
-  `signals`), upload size caps, streaming uploads.
+  `signals`), local image forensics (`services/forensics.py`, Pillow +
+  numpy, no new dependencies), upload size caps, streaming uploads.
 
 ## Quickstart
 
@@ -153,19 +169,32 @@ deepshield/                 React frontend
   src/App.tsx               Upload → Analyzing → Results / Error state machine
   src/components/           UploadZone, FilePreview, AnalysisLoader, RiskMeter,
                             ResultSummary, SecurityRecommendation, AnalysisDetails, …
+  src/components/HeroVisual.tsx  Lazy-loaded R3F shield hero (ShieldScene)
+  src/motion/               GSAP + Lenis motion system (scrollProgress, motionSystem)
   src/services/analysisService.ts   POST /analyze + result mapping
 deepshield-backend/         FastAPI backend
   main.py                   /analyze endpoint, upload limits, temp-file handling
   services/analyzer.py      provider routing + response normalization
+  services/forensics.py     local image forensics (EXIF + JPEG ELA, Pillow+numpy)
   services/bitmind.py       BitMind image/video client
   services/reality_defender.py  Reality Defender audio client
   utils/media.py            extension/MIME media-type detection
-  test_*.py                 manual provider smoke tests
+  test_*.py                 pytest suite (backend: 105 passed, 3 pre-existing
+                            Reality Defender config failures without a key)
 ```
 
 ## Status & scope
 
-Working MVP: single-file analysis of images, videos, and audio end-to-end.
+Working MVP: single-file analysis of images and videos end-to-end, with
+local forensics on every image. **Audio is paused on this deployment:**
+Reality Defender's free plan blocks audio uploads (`free-tier-restriction`,
+HTTP 403 at the signed-URL step — see their changelog 2026-11-21), so audio
+returns an error until a paid plan or a different audio provider is chosen.
+**Grad-CAM heatmaps are locked on Render Free** (torch + 72.8 MB weights +
+≥1 GB RAM don't fit the 512 MB instance); `/explain` returns
+`model_unavailable` and the UI shows the lock instead of a fake heatmap.
+BitMind images/video work live on the free tier (100 requests/month).
+
 Not implemented (yet): analysis history/persistence, accounts, batch or
 URL-based scanning, report export. Results are automated risk assessments —
 **not** definitive proof of authenticity or manipulation.

@@ -166,6 +166,60 @@ body {
   border-color: rgb(8 145 178 / 0.45);
 }
 
+/* ---------- Motion system (GSAP + Lenis) ---------- */
+
+/* Masked line reveals: the inner line slides up inside its mask. Initial
+   hidden states are set by GSAP only, never by CSS, so content is fully
+   visible with JS off, reduced motion on, or in tests. */
+.motion-line-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+
+.motion-line {
+  display: inline-block;
+  will-change: transform, opacity, filter;
+}
+
+/* Magnetic elements are moved by GSAP quickTo every frame; a CSS
+   transition on transform would lag and double-animate them. */
+[data-magnetic] {
+  will-change: transform;
+}
+
+.ds-btn-primary[data-magnetic] {
+  transition:
+    box-shadow 0.2s ease,
+    filter 0.2s ease;
+}
+
+/* Custom cursor: only when motion is running on a fine pointer without
+   a reduced-motion preference. Everywhere else it stays display:none. */
+[data-cursor] {
+  display: none;
+  will-change: transform;
+}
+
+@media (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html.has-motion [data-cursor] {
+    display: flex;
+  }
+}
+
+/* Pause control: the hero's Pause motion button freezes the ambient
+   motion (orbs, scanline, pulse dots, float) as well as the 3D loop. */
+.ds-motion-paused .ds-orb-a,
+.ds-motion-paused .ds-orb-b,
+.ds-motion-paused .ds-scanline,
+.ds-motion-paused .ds-pulse-dot,
+.ds-motion-paused .ds-float,
+.ds-motion-paused .ds-shimmer-bar::after {
+  animation-play-state: paused;
+}
+
 /* ---------- Background layers ---------- */
 
 .ds-bg-grid {
@@ -193,13 +247,22 @@ body {
 }
 
 .ds-orb-a {
-  animation: ds-drift-a 26s ease-in-out infinite;
   will-change: transform;
 }
 
 .ds-orb-b {
-  animation: ds-drift-b 32s ease-in-out infinite;
   will-change: transform;
+}
+
+/* Ambient motion defaults to static and opts in only where the user has
+   no reduced-motion preference (modern-web-guidance `motion`). */
+@media (prefers-reduced-motion: no-preference) {
+  .ds-orb-a { animation: ds-drift-a 26s ease-in-out infinite; }
+  .ds-orb-b { animation: ds-drift-b 32s ease-in-out infinite; }
+  .ds-shimmer-bar::after { animation: ds-shimmer 1.6s ease-in-out infinite; }
+  .ds-pulse-dot { animation: ds-pulse-dot 2s ease-in-out infinite; }
+  .ds-scanline { animation: ds-scan 3.2s ease-in-out infinite; }
+  .ds-float { animation: ds-float 5s ease-in-out infinite; }
 }
 
 @keyframes ds-shimmer {
@@ -213,7 +276,6 @@ body {
   inset: 0;
   width: 42%;
   background: linear-gradient(90deg, transparent, rgb(6 182 212 / 0.55), transparent);
-  animation: ds-shimmer 1.6s ease-in-out infinite;
 }
 
 @keyframes ds-pulse-dot {
@@ -222,7 +284,7 @@ body {
 }
 
 .ds-pulse-dot {
-  animation: ds-pulse-dot 2s ease-in-out infinite;
+  /* animation applied in the no-preference block above */
 }
 
 /* Scanning line that sweeps the upload zone — a live "scanner" feel. */
@@ -241,7 +303,7 @@ body {
   border-radius: 9999px;
   background: linear-gradient(90deg, transparent, #22d3ee 18%, #0891b2 50%, #22d3ee 82%, transparent);
   box-shadow: 0 0 18px 2px rgb(34 211 238 / 0.55);
-  animation: ds-scan 3.2s ease-in-out infinite;
+  /* animation applied in the no-preference block above */
   pointer-events: none;
 }
 
@@ -253,7 +315,7 @@ body {
 }
 
 .ds-float {
-  animation: ds-float 5s ease-in-out infinite;
+  /* animation applied in the no-preference block above */
 }
 
 /* ---------- Scrollbar (standard property + WebKit fallback) ---------- */
@@ -279,17 +341,14 @@ body {
 
 /* ---------- Motion + contrast preferences ---------- */
 
+/* Reduced motion: no smooth scrolling, and ambient animations stay at
+   their static defaults (see the no-preference block above). The old
+   global `animation-duration: 0.01ms` squash is deliberately NOT used:
+   modern-web-guidance `motion` warns it can make animations more
+   jarring. Non-motion transitions (colour, background) stay enabled. */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
-  }
-
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
   }
 }
 
