@@ -163,3 +163,107 @@ describe('analyzeMedia explanation handling', () => {
     expect(result.explanation?.caveat).toBeUndefined();
   });
 });
+
+describe('analyzeMedia forensics handling', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', mockBackend(REP_PAYLOAD));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const FORENSICS_PAYLOAD = {
+    available: true,
+    format: 'JPEG',
+    width: 800,
+    height: 600,
+    mode: 'RGB',
+    exif: {
+      present: true,
+      tags: { Make: 'TestCamera', Model: 'TC-100' },
+      gps_present: false,
+    },
+    ela: {
+      mean: 2.35,
+      max: 34.67,
+      std: 2.5,
+      grid: [
+        [2.5, 2.4, 4.0, 3.0],
+        [1.6, 1.0, 5.0, 3.2],
+        [2.2, 1.8, 0.8, 1.4],
+        [2.5, 2.0, 1.7, 2.6],
+      ],
+      grid_max: 5.0,
+      hotspot_threshold: 4.45,
+      hotspots: [{ row: 1, col: 2, mean: 5.0 }],
+      signal: 'localized',
+      thumbnail: 'data:image/png;base64,iVBORw0KGgo=',
+    },
+    signals: ['JPEG image, 800 × 600 pixels.'],
+  };
+
+  it('valid forensics is parsed into the result', async () => {
+    vi.stubGlobal(
+      'fetch',
+      mockBackend({ ...REP_PAYLOAD, forensics: FORENSICS_PAYLOAD })
+    );
+
+    const result = await analyzeMedia(makeFile());
+
+    expect(result.forensics).toBeDefined();
+    expect(result.forensics?.available).toBe(true);
+    expect(result.forensics?.format).toBe('JPEG');
+    expect(result.forensics?.exif?.tags).toEqual({
+      Make: 'TestCamera',
+      Model: 'TC-100',
+    });
+    expect(result.forensics?.ela?.signal).toBe('localized');
+    expect(result.forensics?.ela?.hotspots).toEqual([
+      { row: 1, col: 2, mean: 5.0 },
+    ]);
+    expect(result.forensics?.ela?.thumbnail).toBe(
+      'data:image/png;base64,iVBORw0KGgo='
+    );
+    expect(result.forensics?.signals).toEqual([
+      'JPEG image, 800 × 600 pixels.',
+    ]);
+  });
+
+  it('missing forensics field yields undefined (no section rendered)', async () => {
+    const result = await analyzeMedia(makeFile());
+
+    expect(result.forensics).toBeUndefined();
+  });
+
+  it('unavailable forensics keeps its honest reason', async () => {
+    vi.stubGlobal(
+      'fetch',
+      mockBackend({
+        ...REP_PAYLOAD,
+        forensics: {
+          available: false,
+          reason: 'Local forensics could not read this file.',
+        },
+      })
+    );
+
+    const result = await analyzeMedia(makeFile());
+
+    expect(result.forensics).toEqual({
+      available: false,
+      reason: 'Local forensics could not read this file.',
+    });
+  });
+
+  it('malformed forensics is dropped safely', async () => {
+    vi.stubGlobal(
+      'fetch',
+      mockBackend({ ...REP_PAYLOAD, forensics: 'totally-broken' })
+    );
+
+    const result = await analyzeMedia(makeFile());
+
+    expect(result.forensics).toBeUndefined();
+  });
+});

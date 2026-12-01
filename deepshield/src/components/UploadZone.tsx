@@ -121,6 +121,9 @@ export function UploadZone({ onFileSelect }: UploadZoneProps) {
           aria-hidden="true"
         />
 
+        {/* Scanning line — purely decorative, the "scanner" feel */}
+        <div className="ds-scanline" aria-hidden="true" />
+
         <div className="relative z-10 flex h-20 w-20 items-center justify-center rounded-2xl border border-electric-blue/30 bg-gradient-to-b from-cyan-accent/15 to-white/60 shadow-[0_8px_28px_-8px_rgba(6,182,212,0.35)] mb-6">
           <UploadCloud className="h-9 w-9 text-electric-blue" aria-hidden="true" />
         </div>

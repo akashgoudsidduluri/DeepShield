@@ -64,6 +64,51 @@ export interface VisualExplanation {
   limitations: string[];
 }
 
+// Local file forensics from POST /analyze (images only). Computed on the
+// server with Pillow + numpy — no provider, no extra cost. Evidence only:
+// it never changes the risk score, verdict, or confidence.
+export interface ForensicsExif {
+  present: boolean;
+  tags: Record<string, string>;
+  gps_present: boolean;
+}
+
+export interface ForensicsElaHotspot {
+  row: number;
+  col: number;
+  mean: number;
+}
+
+export interface ForensicsEla {
+  mean: number;
+  max: number;
+  std: number;
+  // 4x4 grid of per-block mean differences (0-255 scale).
+  grid: number[][];
+  grid_max: number;
+  hotspot_threshold: number;
+  hotspots: ForensicsElaHotspot[];
+  // 'localized' = at least one block compresses very differently from the
+  // rest (a hint of local editing/splicing, never proof). 'none' = even.
+  signal: 'none' | 'localized';
+  // Amplified ELA difference image (PNG data URI) or null.
+  thumbnail: string | null;
+}
+
+export interface ImageForensics {
+  available: boolean;
+  // Short honest reason when available is false.
+  reason?: string;
+  format?: string;
+  width?: number;
+  height?: number;
+  mode?: string;
+  exif?: ForensicsExif;
+  ela?: ForensicsEla;
+  // Plain-language evidence lines, strictly true of what was measured.
+  signals?: string[];
+}
+
 export interface AnalysisResult {
   riskScore: number;
 
@@ -89,6 +134,9 @@ export interface AnalysisResult {
   providers?: ProviderOutcome[];
 
   explanation?: AnalysisExplanation;
+
+  // Local file forensics (images only). Absent for video/audio.
+  forensics?: ImageForensics;
 
   recommendation: string;
 

@@ -107,3 +107,104 @@ describe('ExplanationPanel', () => {
     expect(screen.getByText('A single reason.')).toBeInTheDocument();
   });
 });
+
+const FORENSICS = {
+  available: true,
+  format: 'JPEG',
+  width: 800,
+  height: 600,
+  mode: 'RGB',
+  exif: {
+    present: true,
+    tags: { Make: 'TestCamera', Model: 'TC-100', Software: 'TestSoft 1.0' },
+    gps_present: false,
+  },
+  ela: {
+    mean: 2.35,
+    max: 34.67,
+    std: 2.5,
+    grid: [
+      [2.5, 2.4, 4.0, 3.0],
+      [1.6, 1.0, 5.0, 3.2],
+      [2.2, 1.8, 0.8, 1.4],
+      [2.5, 2.0, 1.7, 2.6],
+    ],
+    grid_max: 5.0,
+    hotspot_threshold: 4.45,
+    hotspots: [{ row: 1, col: 2, mean: 5.0 }],
+    signal: 'localized' as const,
+    thumbnail: 'data:image/png;base64,iVBORw0KGgo=',
+  },
+  signals: [
+    'JPEG image, 800 × 600 pixels.',
+    'Region(s) at row 2, column 3 compress very differently from the rest of the image — a hint of inconsistent compression (local editing or splicing), not proof of fakery.',
+  ],
+};
+
+describe('ExplanationPanel local forensics', () => {
+  it('renders nothing extra when forensics is undefined', () => {
+    render(<ExplanationPanel explanation={FULL} />);
+
+    expect(screen.queryByText('Local file forensics')).not.toBeInTheDocument();
+  });
+
+  it('renders EXIF tags, ELA stats, thumbnail and hotspot grid', () => {
+    render(<ExplanationPanel explanation={FULL} forensics={FORENSICS} />);
+
+    expect(screen.getByText('Local file forensics')).toBeInTheDocument();
+    expect(screen.getByText('TestCamera')).toBeInTheDocument();
+    expect(screen.getByText('TC-100')).toBeInTheDocument();
+    expect(screen.getByText(/Average pixel difference/)).toBeInTheDocument();
+    expect(screen.getByText('JPEG image, 800 × 600 pixels.')).toBeInTheDocument();
+
+    const thumbnail = screen.getByAltText(/Error-level analysis/);
+    expect(thumbnail).toHaveAttribute('src', 'data:image/png;base64,iVBORw0KGgo=');
+
+    // Hotspot cell (row 2, col 3, mean 5.0) is highlighted amber.
+    const hotspot = screen.getByTitle(/Row 2, column 3 — mean 5.0 \(hotspot\)/);
+    expect(hotspot).toHaveClass('bg-amber-200');
+
+    expect(
+      screen.getByText(/Computed locally on this server/)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/does not change the risk score or verdict/)
+    ).toBeInTheDocument();
+  });
+
+  it('shows the honest unavailable reason when forensics failed', () => {
+    render(
+      <ExplanationPanel
+        explanation={FULL}
+        forensics={{
+          available: false,
+          reason: 'Local forensics could not read this file (unsupported or damaged image).',
+        }}
+      />
+    );
+
+    expect(screen.getByText('Local file forensics')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Local forensics unavailable:/)
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Error-level analysis')).not.toBeInTheDocument();
+  });
+
+  it('reports absent EXIF neutrally instead of inventing metadata', () => {
+    render(
+      <ExplanationPanel
+        explanation={FULL}
+        forensics={{
+          ...FORENSICS,
+          exif: { present: false, tags: {}, gps_present: false },
+          signals: [
+            'No EXIF metadata found in this file. That is common for AI-generated images and for images whose metadata was stripped, and on its own it proves nothing.',
+          ],
+        }}
+      />
+    );
+
+    expect(screen.queryByText('File metadata (EXIF)')).not.toBeInTheDocument();
+    expect(screen.getByText(/No EXIF metadata found/)).toBeInTheDocument();
+  });
+});

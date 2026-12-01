@@ -1,6 +1,7 @@
 import {
   AnalysisExplanation,
   AnalysisResult,
+  ImageForensics,
   ProviderOutcome,
   VisualExplanation,
 } from '../types/analysis';
@@ -169,6 +170,106 @@ function parseExplanation(raw: unknown): AnalysisExplanation | undefined {
       ? data.caveat
       : undefined,
   };
+}
+
+// Provider responses are untrusted input: only surface forensics whose
+// shape we fully validate, so a malformed payload degrades to no section
+// instead of breaking the results view.
+function parseForensics(raw: unknown): ImageForensics | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+
+  const data = raw as Record<string, unknown>;
+
+  if (typeof data.available !== 'boolean') return undefined;
+
+  const forensics: ImageForensics = {
+    available: data.available,
+  };
+
+  if (typeof data.reason === 'string' && data.reason) {
+    forensics.reason = data.reason;
+  }
+
+  if (!data.available) return forensics;
+
+  if (typeof data.format === 'string' && data.format) {
+    forensics.format = data.format;
+  }
+  if (isUsableScore(data.width)) forensics.width = Math.round(data.width);
+  if (isUsableScore(data.height)) forensics.height = Math.round(data.height);
+  if (typeof data.mode === 'string' && data.mode) {
+    forensics.mode = data.mode;
+  }
+
+  if (data.exif && typeof data.exif === 'object') {
+    const exif = data.exif as Record<string, unknown>;
+    const tags: Record<string, string> = {};
+    if (exif.tags && typeof exif.tags === 'object') {
+      for (const [key, value] of Object.entries(
+        exif.tags as Record<string, unknown>
+      )) {
+        if (typeof value === 'string' && value) tags[key] = value;
+      }
+    }
+    forensics.exif = {
+      present: exif.present === true,
+      tags,
+      gps_present: exif.gps_present === true,
+    };
+  }
+
+  if (data.ela && typeof data.ela === 'object') {
+    const ela = data.ela as Record<string, unknown>;
+    const grid = Array.isArray(ela.grid)
+      ? (ela.grid as unknown[])
+          .filter((row): row is unknown[] => Array.isArray(row))
+          .map((row) =>
+            row
+              .filter((cell): cell is number => isUsableScore(cell))
+              .map((cell) => cell)
+          )
+          .filter((row) => row.length > 0)
+      : [];
+    const hotspots = Array.isArray(ela.hotspots)
+      ? (ela.hotspots as unknown[])
+          .filter(
+            (item): item is Record<string, unknown> =>
+              !!item && typeof item === 'object'
+          )
+          .filter(
+            (item) =>
+              isUsableScore(item.row) &&
+              isUsableScore(item.col) &&
+              isUsableScore(item.mean)
+          )
+          .map((item) => ({
+            row: Math.round(item.row as number),
+            col: Math.round(item.col as number),
+            mean: item.mean as number,
+          }))
+      : [];
+    forensics.ela = {
+      mean: toFiniteNumber(ela.mean, 0),
+      max: toFiniteNumber(ela.max, 0),
+      std: toFiniteNumber(ela.std, 0),
+      grid,
+      grid_max: toFiniteNumber(ela.grid_max, 0),
+      hotspot_threshold: toFiniteNumber(ela.hotspot_threshold, 0),
+      hotspots,
+      signal: ela.signal === 'localized' ? 'localized' : 'none',
+      thumbnail: isDataImageUri(ela.thumbnail) ? ela.thumbnail : null,
+    };
+  }
+
+  if (Array.isArray(data.signals)) {
+    const signals = (data.signals as unknown[]).filter(
+      (signal): signal is string =>
+        typeof signal === 'string' && !!signal
+    );
+    if (signals.length > 0) forensics.signals = signals;
+  }
+
+  return forensics;
 }
 
 function getSignalDescription(
@@ -353,6 +454,8 @@ export async function analyzeMedia(
     ),
 
     explanation: parseExplanation(data.explanation),
+
+    forensics: parseForensics(data.forensics),
 
     providers: normalizeProviders(data.providers),
 

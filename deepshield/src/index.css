@@ -225,6 +225,37 @@ body {
   animation: ds-pulse-dot 2s ease-in-out infinite;
 }
 
+/* Scanning line that sweeps the upload zone — a live "scanner" feel. */
+@keyframes ds-scan {
+  0% { top: -8%; opacity: 0; }
+  12% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { top: 104%; opacity: 0; }
+}
+
+.ds-scanline {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  height: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, transparent, #22d3ee 18%, #0891b2 50%, #22d3ee 82%, transparent);
+  box-shadow: 0 0 18px 2px rgb(34 211 238 / 0.55);
+  animation: ds-scan 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Gentle float for the hero visual wrapper (transform-safe: applied to a
+   wrapper that carries no other transform utilities). */
+@keyframes ds-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+
+.ds-float {
+  animation: ds-float 5s ease-in-out infinite;
+}
+
 /* ---------- Scrollbar (standard property + WebKit fallback) ---------- */
 
 ::-webkit-scrollbar {

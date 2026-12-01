@@ -1,8 +1,9 @@
-import { Brain, Info, Lightbulb, Minus } from 'lucide-react';
-import { AnalysisExplanation } from '../types/analysis';
+import { Brain, Fingerprint, Info, Lightbulb, Minus } from 'lucide-react';
+import { AnalysisExplanation, ImageForensics } from '../types/analysis';
 
 interface ExplanationPanelProps {
   explanation?: AnalysisExplanation;
+  forensics?: ImageForensics;
 }
 
 // Distinct segment colors for the contribution bar (navy theme safe).
@@ -32,7 +33,7 @@ const TAUTOLOGICAL_REASON_PATTERNS = [
 const SINGLE_NUMBER_NOTE =
   'BitMind returns a single confidence score and no per-region or per-artifact evidence, so there is nothing more specific to show for this file.';
 
-export function ExplanationPanel({ explanation }: ExplanationPanelProps) {
+export function ExplanationPanel({ explanation, forensics }: ExplanationPanelProps) {
   if (!explanation) return null;
 
   const { summary, reasons, contributions, caveat } = explanation;
@@ -165,6 +166,172 @@ export function ExplanationPanel({ explanation }: ExplanationPanelProps) {
 
           <p className="text-xs text-slate-600 leading-relaxed">{caveat}</p>
         </div>
+      )}
+
+      {forensics && <ForensicsSection forensics={forensics} />}
+    </div>
+  );
+}
+
+// Local file forensics: DeepShield's own analysis, computed on the server
+// with Pillow + numpy (EXIF/metadata + JPEG error-level analysis). Evidence
+// only — it never changes the risk score or verdict, which still come from
+// the provider above.
+function ForensicsSection({ forensics }: { forensics: ImageForensics }) {
+  const ela = forensics.ela;
+  const exifTags = forensics.exif?.tags ?? {};
+  const tagEntries = Object.entries(exifTags);
+  const hotspotKeys = new Set(
+    (ela?.hotspots ?? []).map((h) => `${h.row}:${h.col}`)
+  );
+
+  return (
+    <div className="mt-6 border-t border-slate-200/80 pt-5">
+      <div className="flex items-center gap-2.5 mb-4">
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-electric-blue/25 bg-electric-blue/10">
+          <Fingerprint className="h-4 w-4 text-electric-blue" aria-hidden="true" />
+        </span>
+        <h4 className="text-base font-semibold text-slate-900">
+          Local file forensics
+        </h4>
+        <span className="ml-auto text-[10px] font-bold uppercase tracking-widest text-slate-500">
+          Computed locally
+        </span>
+      </div>
+
+      {!forensics.available ? (
+        <div className="rounded-lg border border-slate-200/80 bg-slate-50 px-4 py-3">
+          <p className="text-sm text-slate-600 leading-relaxed">
+            Local forensics unavailable:{' '}
+            {forensics.reason ?? 'this file could not be read locally.'}
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* File line is redundant when the evidence lines already
+              state it (the first signal always does); show it only as a
+              fallback when the backend sent no signals. */}
+          {(!forensics.signals || forensics.signals.length === 0) &&
+            forensics.format && forensics.width && forensics.height && (
+              <p className="text-sm text-slate-700 leading-relaxed mb-4">
+                {forensics.format} image, {forensics.width} × {forensics.height} pixels.
+              </p>
+            )}
+
+          {tagEntries.length > 0 && (
+            <div className="mb-4">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+                File metadata (EXIF)
+              </p>
+              <dl className="divide-y divide-slate-200/70 rounded-lg border border-slate-200/60 bg-slate-50 px-3">
+                {tagEntries.map(([label, value]) => (
+                  <div key={label} className="flex gap-3 py-2 text-sm">
+                    <dt className="w-32 shrink-0 font-medium text-slate-500">{label}</dt>
+                    <dd className="text-slate-800 break-all">{value}</dd>
+                  </div>
+                ))}
+                {forensics.exif?.gps_present && (
+                  <div className="flex gap-3 py-2 text-sm">
+                    <dt className="w-32 shrink-0 font-medium text-slate-500">GPS</dt>
+                    <dd className="text-slate-800">
+                      Location data present (coordinates not shown)
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            </div>
+          )}
+
+          {ela && (
+            <div className="mb-4">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+                Error-level analysis
+              </p>
+              <p className="text-sm text-slate-700 leading-relaxed mb-3">
+                Average pixel difference{' '}
+                <span className="font-mono">{ela.mean.toFixed(2)}</span>
+                {' '}· highest region average{' '}
+                <span className="font-mono">{ela.grid_max.toFixed(1)}</span>
+                {' '}· spread{' '}
+                <span className="font-mono">{ela.std.toFixed(2)}</span>.
+                {ela.hotspots.length > 0
+                  ? ` ${ela.hotspots.length} block${ela.hotspots.length > 1 ? 's' : ''} compress${ela.hotspots.length > 1 ? '' : 'es'} very differently from the rest of the image.`
+                  : ' No region stands out.'}
+              </p>
+
+              <div className="flex flex-col sm:flex-row gap-4 items-start">
+                {ela.thumbnail && (
+                  <figure className="shrink-0">
+                    <img
+                      src={ela.thumbnail}
+                      alt="Error-level analysis: brighter areas differ more from a JPEG re-save at quality 90"
+                      className="w-full sm:w-60 rounded-lg border border-slate-200/80"
+                    />
+                    <figcaption className="mt-1.5 text-xs text-slate-500 leading-relaxed max-w-60">
+                      ELA image (amplified ×10). Brighter areas differ more
+                      from a JPEG re-save.
+                    </figcaption>
+                  </figure>
+                )}
+
+                {ela.grid.length > 0 && (
+                  <div>
+                    <div
+                      className="grid grid-cols-4 gap-1"
+                      role="img"
+                      aria-label={`Error-level grid, 4 by 4 blocks. ${ela.hotspots.length > 0 ? `${ela.hotspots.length} hotspot block${ela.hotspots.length > 1 ? 's' : ''} highlighted.` : 'No hotspot blocks.'}`}
+                    >
+                      {ela.grid.map((row, r) =>
+                        row.map((value, c) => {
+                          const isHotspot = hotspotKeys.has(`${r}:${c}`);
+                          return (
+                            <div
+                              key={`${r}-${c}`}
+                              title={`Row ${r + 1}, column ${c + 1} — mean ${value.toFixed(1)}${isHotspot ? ' (hotspot)' : ''}`}
+                              className={`flex h-10 w-12 items-center justify-center rounded border font-mono text-[11px] ${
+                                isHotspot
+                                  ? 'border-amber-400 bg-amber-200 font-semibold text-amber-900'
+                                  : 'border-slate-200 bg-slate-100 text-slate-600'
+                              }`}
+                            >
+                              {value.toFixed(1)}
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                    <p className="mt-1.5 text-xs text-slate-500 leading-relaxed max-w-60">
+                      Mean difference per block. Amber blocks are hotspots —
+                      a hint of inconsistent compression, not proof of fakery.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {forensics.signals && forensics.signals.length > 0 && (
+            <div className="mb-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+                What was found in the file
+              </p>
+              <ul className="space-y-2">
+                {forensics.signals.map((signal, index) => (
+                  <li key={index} className="flex items-start gap-2 text-sm text-slate-700 leading-relaxed">
+                    <span className="mt-2 h-1.5 w-1.5 rounded-full bg-electric-blue shrink-0" aria-hidden="true" />
+                    <span>{signal}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <p className="mt-3 text-xs text-slate-500 leading-relaxed">
+            Computed locally on this server with Pillow + numpy — no provider
+            call, no extra cost. Forensics is evidence only: it does not
+            change the risk score or verdict above.
+          </p>
+        </>
       )}
     </div>
   );
