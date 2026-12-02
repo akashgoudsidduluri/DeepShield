@@ -125,6 +125,65 @@ def test_gradcam_is_reproducible_for_the_same_input():
     assert probability_first == pytest.approx(probability_second)
 
 
+def test_gradcam_follows_the_predicted_class_not_always_the_fake_logit():
+    """The map is drawn for the verdict returned, not always for FAKE.
+
+    The stub has two channels, each spotting one corner, and a classifier
+    that opposes them: red in the top-left drives FAKE, green in the
+    bottom-right drives REAL. A REAL input must therefore highlight the
+    bottom-right — under the old always-fake-logit behaviour its map was
+    all zeros, and on the real model that flat map stretched into the same
+    corner blob on every confident REAL image.
+    """
+
+    class TwoSpotDetector(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.features = torch.nn.Sequential(
+                torch.nn.Conv2d(3, 2, 1),
+                torch.nn.ReLU(),
+            )
+            self.classifier = torch.nn.Linear(2, 1)
+            with torch.no_grad():
+                self.features[0].weight.zero_()
+                self.features[0].weight[0, 0, 0, 0] = 1.0  # ch0 = R channel
+                self.features[0].weight[1, 1, 0, 0] = 1.0  # ch1 = G channel
+                self.features[0].bias.zero_()
+                self.classifier.weight.copy_(torch.tensor([[2.0, -2.0]]))
+                self.classifier.bias.zero_()
+
+        def forward(self, x):
+            x = self.features(x)
+            x = x.mean(dim=(2, 3))
+            return self.classifier(x)
+
+    def _spot(top_left: bool):
+        tensor = torch.zeros(1, 3, gx.INPUT_SIZE, gx.INPUT_SIZE)
+        half = gx.INPUT_SIZE // 2
+        if top_left:
+            tensor[0, 0, :half, :half] = 1.0  # red, top-left
+        else:
+            tensor[0, 1, half:, half:] = 1.0  # green, bottom-right
+        return tensor
+
+    model = TwoSpotDetector().eval()
+
+    fake_map, fake_probability = gx.gradcam_heatmap(model, _spot(top_left=True))
+    assert fake_probability > 0.5
+    assert fake_map.max() > 0.0
+    # Peak in the top-left quadrant.
+    peak = np.unravel_index(int(np.argmax(fake_map)), fake_map.shape)
+    assert peak[0] < gx.INPUT_SIZE // 2 and peak[1] < gx.INPUT_SIZE // 2
+
+    real_map, real_probability = gx.gradcam_heatmap(model, _spot(top_left=False))
+    assert real_probability < 0.5
+    # The old code returned an all-zero map here; the predicted-class map
+    # must be non-zero and peak where the REAL evidence is: bottom-right.
+    assert real_map.max() > 0.0
+    peak = np.unravel_index(int(np.argmax(real_map)), real_map.shape)
+    assert peak[0] >= gx.INPUT_SIZE // 2 and peak[1] >= gx.INPUT_SIZE // 2
+
+
 def test_gradcam_returns_zeros_when_no_positive_attribution():
     """A constant map is returned as zeros — never as a fabricated pattern."""
 

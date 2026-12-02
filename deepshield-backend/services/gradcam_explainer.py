@@ -25,11 +25,20 @@ Grad-CAM
 --------
 Activations and gradients are captured from ``model.features[-1]`` (the last
 EfficientNet block, stride 32 -> 7x7 spatial grid at 224px) for the model's
-own FAKE logit. They are weighted by spatially averaged gradients, ReLU'd and
-normalised, exactly as described in Selvaraju et al. (2016) and as the source
-repository's ``src/gradcam.py`` does. No heatmap is ever derived from a
-provider risk score, from pixel statistics, or from random data: if inference
-cannot run, this module raises and the API returns an error with no image.
+own predicted-class score: the FAKE logit when the image reads fake, its
+negation when it reads real. They are weighted by spatially averaged
+gradients, ReLU'd and normalised, exactly as described in Selvaraju et al.
+(2016) and as the source repository's ``src/gradcam.py`` does. No heatmap is
+ever derived from a provider risk score, from pixel statistics, or from
+random data: if inference cannot run, this module raises and the API returns
+an error with no image.
+
+Why the predicted class, not always the FAKE logit: an early version always
+backpropagated the FAKE logit. On a confident REAL image that map is nearly
+flat — almost nothing looks fake — and min-max normalisation then blew a
+tiny corner/edge difference into a red blob in the same top-right corner of
+every image, which reads as a canned overlay. Backpropagating the predicted
+class keeps the map on the evidence for the verdict actually returned.
 """
 
 from __future__ import annotations
@@ -563,7 +572,8 @@ def gradcam_heatmap(model, tensor, torch_module=None):
 
     ``heatmap`` is a float32 array in ``[0, 1]`` sized ``INPUT_SIZE`` square,
     computed from real activations/gradients at ``model.features[-1]`` for the
-    model's own logit. Callers must hold the inference lock.
+    model's predicted-class score (the FAKE logit, or its negation when the
+    prediction is REAL). Callers must hold the inference lock.
     """
 
     numpy = _require_numpy()
@@ -595,7 +605,14 @@ def gradcam_heatmap(model, tensor, torch_module=None):
         with torch_module.enable_grad():
             logits = model(tensor)
             logit = logits.reshape(-1)[0]
-            logit.backward()
+            # Grad-CAM is defined for the predicted class. The single logit
+            # is P(FAKE), so the REAL score is its negation: backpropagate
+            # the logit when it reads fake, its negation when it reads real.
+            # Always using the FAKE logit made confident REAL images show a
+            # nearly-flat map whose min-max stretch turned a tiny corner
+            # difference into a red blob in the same corner every time.
+            target = logit if float(logit.item()) >= 0 else -logit
+            target.backward()
 
         activations = captured.get("activations")
         gradients = captured.get("gradients")

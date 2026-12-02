@@ -71,7 +71,10 @@ on the first request. Without the ML extras installed, `POST /explain` returns
 `503 model_unavailable` and the rest of the API behaves exactly as before.
 
 The model's own prediction (`FAKE`/`REAL`) is reported separately from the
-provider verdict and never replaces it. Measured on 1 vCPU / 1.9 GB: ~1.0 s
+provider verdict and never replaces it. The heatmap is drawn for the
+predicted class — the FAKE logit, or its negation for a REAL verdict — so a
+confident REAL image highlights the face instead of stretching a nearly-flat
+fake-evidence map into a corner blob. Measured on 1 vCPU / 1.9 GB: ~1.0 s
 torch import, ~1.4 s model load, ~0.5-2 s per image, ~750 MB peak RSS.
 
 ### Deploying `/explain` on Render
