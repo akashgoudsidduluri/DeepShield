@@ -62,8 +62,21 @@ say "Installing base packages..."
 # pip3 is NOT preinstalled on the VM (verified), so python3-pip is required
 # before the venv can install anything.
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq
-apt-get install -y -qq python3-venv python3-pip git curl openssl > /dev/null \
+# Unattended-upgrades may hold the dpkg lock when this runs (seen on the VM:
+# "Could not get lock /var/lib/dpkg/lock-frontend ... held by process
+# (unattended-upgr)"). Wait for it instead of failing immediately; if
+# `fuser` is missing the check passes through and apt's own lock timeout
+# (below) does the waiting instead.
+say "Waiting for the apt lock (unattended-upgrades may be running)..."
+for _ in $(seq 1 60); do
+    if ! fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1 \
+        && ! fuser /var/lib/dpkg/lock >/dev/null 2>&1; then
+        break
+    fi
+    sleep 10
+done
+apt-get -o DPkg::Lock::Timeout=300 update -qq
+apt-get -o DPkg::Lock::Timeout=300 install -y -qq python3-venv python3-pip git curl openssl > /dev/null \
     || fail "apt install failed"
 
 if [ -d "$REPO_DIR/.git" ]; then
